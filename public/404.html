@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mengarahkan ke Pembinaan Gadai</title>
+    <script>
+      // GitHub Pages serves this file for deep links; restore the route in index.html.
+      const segments = window.location.pathname.split('/')
+      const base = `/${segments[1]}/`
+      const params = new URLSearchParams({ p: `/${segments.slice(2).join('/')}` })
+      if (window.location.search) params.set('q', window.location.search.slice(1))
+      window.location.replace(`${base}?${params.toString()}${window.location.hash}`)
+    </script>
+  </head>
+  <body>Mengalihkan ke aplikasi…</body>
+</html>
