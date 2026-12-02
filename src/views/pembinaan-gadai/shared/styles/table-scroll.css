@@ -1,0 +1,13 @@
+/* Keep wide tables discoverable and draggable, including on desktop browsers
+   that normally hide scrollbars until scrolling begins. */
+@supports not (-webkit-appearance: none) {
+  .pg-horizontal-scroll {
+    scrollbar-color: var(--g-kit-black-40, #bbbdc0) var(--g-kit-black-10, #f8f8f8);
+    scrollbar-width: thin;
+  }
+}
+
+.pg-horizontal-scroll::-webkit-scrollbar { height: 8px; }
+.pg-horizontal-scroll::-webkit-scrollbar-track { background: var(--g-kit-black-10, #f8f8f8); }
+.pg-horizontal-scroll::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--g-kit-black-40, #bbbdc0); }
+.pg-horizontal-scroll:focus-visible { outline: 2px solid var(--g-kit-lime-50, #00ab4e); outline-offset: 2px; }

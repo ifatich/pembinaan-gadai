@@ -1,0 +1,273 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { GButton, GDropdown, GInputText, GTablePagination } from '@/components'
+import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShell.vue'
+import RowsPerPage from '../shared/components/RowsPerPage.vue'
+import CoachingStatus from '../shared/components/CoachingStatus.vue'
+import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor } from '../shared/data/prototypeData'
+import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
+import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
+import '../shared/styles/table-scroll.css'
+
+const { roleLevel, profileRole, withRole, isPusat, canBulk } = usePembinaanRole()
+const rowsPerPage = ref(10)
+const activePage = ref(1)
+const cifSearch = ref('')
+const wilayah = ref(isPusat.value ? '' : 'jakarta-1')
+const area = ref(roleLevel.value >= 1 ? 'senen' : 'all')
+const cabang = ref(roleLevel.value >= 2 ? 'pasar-senen' : 'all')
+const outlet = ref(roleLevel.value >= 3 ? 'atrium' : 'all')
+const jenisKredit = ref('all')
+const rekomendasi = ref('all')
+const selectedIds = ref<string[]>([])
+const appliedFilters = ref({ cif: '', recommendation: 'all', credit: 'all', outlet: outlet.value })
+const sortAscending = ref(true)
+const lastUpdated = ref('10/08/2026, 10.00 AM')
+const allOption = [{ label: 'Semua', value: 'all' }]
+const locations = [{ label: 'Jakarta 1', value: 'jakarta-1' }]
+const areas = [...allOption, { label: 'Senen', value: 'senen' }]
+const branches = [...allOption, { label: 'CP Pasar Senen', value: 'pasar-senen' }]
+const outlets = [...allOption, { label: 'UPC Atrium Senen', value: 'atrium' }]
+const creditKinds = [...allOption, ...['Jatuh Tempo dalam 14 Hari', 'Sudah Jatuh Tempo dan Belum Cut Off', 'Sudah Cut Off'].map(label => ({ label, value: label }))]
+const recommendationOptions = [...allOption, ...Array.from(new Set(pembinaanCases.map(row => row.recommendation))).map(label => ({ label, value: label }))]
+const normalizeCif = (value: string) => value.replace(/\s+/g, '').toLowerCase()
+const filteredRows = computed(() => pembinaanCases.filter(row =>
+  normalizeCif(row.cif).includes(normalizeCif(appliedFilters.value.cif)) &&
+  (appliedFilters.value.recommendation === 'all' || row.recommendation === appliedFilters.value.recommendation) &&
+  (appliedFilters.value.credit === 'all' || creditTypeFor(row) === appliedFilters.value.credit) &&
+  (appliedFilters.value.outlet === 'all' || row.outlet === appliedFilters.value.outlet)))
+const pageRows = computed(() => {
+  const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, Mei: 4, Jun: 5, Jul: 6, Agu: 7, Sep: 8, Okt: 9, Nov: 10, Des: 11 }
+  const timestamp = (value: string) => { const [day, month, year] = value.split(' '); return Date.UTC(Number(year), months[month ?? ''] ?? 0, Number(day)) }
+  return [...filteredRows.value].sort((a, b) => (timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1)).slice((activePage.value - 1) * rowsPerPage.value, activePage.value * rowsPerPage.value)
+})
+const allVisibleSelected = computed(() => pageRows.value.length > 0 && pageRows.value.every(row => selectedIds.value.includes(row.id)))
+watch(rowsPerPage, () => { activePage.value = 1 })
+function applyFilters() { appliedFilters.value = { cif: cifSearch.value, recommendation: rekomendasi.value, credit: jenisKredit.value, outlet: outlet.value }; activePage.value = 1 }
+function resetFilters() { wilayah.value = isPusat.value ? '' : 'jakarta-1'; area.value = roleLevel.value >= 1 ? 'senen' : 'all'; cabang.value = roleLevel.value >= 2 ? 'pasar-senen' : 'all'; outlet.value = roleLevel.value >= 3 ? 'atrium' : 'all'; jenisKredit.value = 'all'; rekomendasi.value = 'all'; cifSearch.value = ''; applyFilters() }
+function refreshList() { const now = new Date(); lastUpdated.value = `${now.toLocaleDateString('en-GB')}, ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(':', '.')}` }
+function onVisibleCheckboxChange(event: Event) { const visible = pageRows.value.map(row => row.id); selectedIds.value = (event.currentTarget as HTMLInputElement).checked ? [...new Set([...selectedIds.value, ...visible])] : selectedIds.value.filter(id => !visible.includes(id)) }
+</script>
+
+<template>
+  <SprintModuleShell
+    title="Daftar Pembinaan Gadai"
+    :breadcrumbs="[{ label: 'Beranda', to: withRole('/beranda') }, { label: 'Pembinaan Kredit' }, 'Daftar Pembinaan Gadai']"
+    :back-to="withRole('/beranda')"
+    :home-to="withRole('/beranda')"
+    :profile-role="profileRole"
+    :show-auth-toggle="false"
+    entry-navbar
+    search-placeholder="Cari (contoh: Pengajuan Mikro)"
+  >
+    <section class="pg-list-card" aria-label="Daftar Pembinaan Gadai">
+      <div class="pg-list-card__updated">
+        <span>Last updated on {{ lastUpdated }}</span>
+        <button type="button" aria-label="Perbarui daftar" @click="refreshList">
+          <img :src="refreshIcon" alt="" aria-hidden="true">
+        </button>
+      </div>
+
+      <div class="pg-filter-grid">
+        <label class="pg-filter-field">
+          <span>Wilayah</span>
+          <GDropdown v-model="wilayah" :items="locations" item-value="value" item-text="label" :placeholder="isPusat ? 'Pilih wilayah' : undefined" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': !isPusat }" :disabled="!isPusat" />
+        </label>
+        <label class="pg-filter-field">
+          <span>Area</span>
+          <GDropdown v-model="area" :items="areas" item-value="value" item-text="label" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': roleLevel >= 1 }" :disabled="roleLevel >= 1" />
+        </label>
+        <label class="pg-filter-field">
+          <span>Cabang</span>
+          <GDropdown v-model="cabang" :items="branches" item-value="value" item-text="label" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': roleLevel >= 2 }" :disabled="roleLevel >= 2" />
+        </label>
+        <label class="pg-filter-field">
+          <span>Outlet</span>
+          <GDropdown v-model="outlet" :items="outlets" item-value="value" item-text="label" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': roleLevel >= 3 }" :disabled="roleLevel >= 3" />
+        </label>
+        <label class="pg-filter-field">
+          <span>Jenis Kredit</span>
+          <GDropdown v-model="jenisKredit" :items="creditKinds" item-value="value" item-text="label" class="pg-kit-dropdown" />
+        </label>
+        <label class="pg-filter-field">
+          <span>Rekomendasi Pembinaan</span>
+          <GDropdown v-model="rekomendasi" :items="recommendationOptions" item-value="value" item-text="label" class="pg-kit-dropdown" />
+        </label>
+        <label class="pg-filter-field pg-filter-field--cif">
+          <span>Cari CIF</span>
+          <GInputText v-model="cifSearch" placeholder="Masukkan CIF" />
+        </label>
+      </div>
+
+      <div class="pg-table-toolbar">
+        <RowsPerPage v-model="rowsPerPage" label="Jumlah baris per halaman" />
+        <div class="pg-filter-actions">
+          <GButton label="Reset Filter" :type="isPusat ? 'secondary' : 'neutral'" size="sm" @click="resetFilters" />
+          <GButton label="Cari" :type="isPusat ? 'primary' : 'secondary'" size="sm" @click="applyFilters" />
+        </div>
+      </div>
+
+      <div class="pg-table-scroll pg-horizontal-scroll" role="region" aria-label="Tabel daftar pembinaan gadai" tabindex="0">
+        <table class="pg-table pg-list-table" :class="{ 'pg-list-table--selectable': canBulk }">
+          <colgroup>
+            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col style="width:240px"><col style="width:200px"><col style="width:210px"><col style="width:220px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th v-if="canBulk" class="pg-table__select"><input type="checkbox" :checked="allVisibleSelected" aria-label="Pilih semua baris" @change="onVisibleCheckboxChange"></th>
+              <th class="pg-table__number">No</th>
+              <th class="pg-table__cif">CIF</th>
+              <th class="pg-table__due" :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = !sortAscending">Tanggal Jatuh Tempo Terdekat <span aria-hidden="true">↕</span></button></th>
+              <th class="pg-table__recommendation">Rekomendasi Pembinaan</th>
+              <th class="pg-table__name">Nama Nasabah</th>
+              <th>No. Handphone</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th>Total Uang Pinjaman</th><th>Total Taksiran</th><th>Potensi Minta Tambah</th><th>Jenis Kredit</th><th>Status Pembinaan</th><th>Tanggal Pembinaan Terakhir</th>
+              <th class="pg-table__actions">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, index) in pageRows" :key="row.id">
+              <td v-if="canBulk" class="pg-table__select"><input v-model="selectedIds" type="checkbox" :value="row.id" :aria-label="`Pilih ${row.name}`"></td>
+              <td class="pg-table__number">{{ (activePage - 1) * rowsPerPage + index + 1 }}</td>
+              <td class="pg-table__cif">{{ row.cif }}</td>
+              <td class="pg-table__due">{{ row.dueDate }}</td>
+              <td class="pg-table__recommendation">{{ row.recommendation }}</td>
+              <td class="pg-table__name">{{ row.name }}</td>
+              <td>{{ row.phone }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td>{{ creditTypeFor(row) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ row.lastCoachingDate }}</td>
+              <td class="pg-table__actions">
+                <div class="pg-table__action-buttons">
+                  <GButton label="Lihat Detail" type="neutral" size="sm" disabled title="Detail akan tersedia pada tahap berikutnya" />
+                  <GButton label="Proses Survey" type="secondary" size="sm" disabled title="Survey akan tersedia pada tahap berikutnya" />
+                </div>
+              </td>
+            </tr>
+            <tr v-if="pageRows.length === 0"><td :colspan="canBulk ? 16 : 15" class="pg-table__empty"><span class="pg-table__empty-message">Data tidak ditemukan.</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pg-table-footer">
+        <div class="pg-table-footer__summary">
+          <strong v-if="canBulk">{{ selectedIds.length }} Daftar Pembinaan Dipilih</strong>
+          <span>Menampilkan {{ filteredRows.length ? (activePage - 1) * rowsPerPage + 1 : 0 }} sampai {{ Math.min(activePage * rowsPerPage, filteredRows.length) }} dari {{ filteredRows.length }} baris</span>
+        </div>
+        <GTablePagination v-model="activePage" :total-rows="filteredRows.length" :per-page="rowsPerPage" />
+      </div>
+    </section>
+
+    <template v-if="canBulk" #actions>
+      <GButton label="Delegasi" type="neutral" size="md" disabled />
+      <GButton label="Proses Survey" type="primary" size="md" disabled />
+    </template>
+  </SprintModuleShell>
+</template>
+
+
+<style scoped lang="scss">
+.pg-history-table .pg-table__actions :deep(.btn:first-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-approval-success-art { display:flex; justify-content:center; margin:0 0 24px; }
+.pg-approval-success-title { margin:0; color:var(--g-kit-black-80, #252528); font-size:20px; font-weight:var(--g-kit-font-weight-bold, 800); line-height:30px; }
+.pg-approval-success-copy { margin:8px 0 0; color:var(--g-kit-black-60, #58585b); font-size:16px; font-weight:var(--g-kit-font-weight-normal, 600); line-height:24px; }
+:global(.modal.custom-modal.pg-approval-success .custom-modal-body) { padding-bottom:8px; }
+.pg-list-card {
+  margin: 16px 0 32px;
+  padding: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--g-kit-white, #fff);
+  box-shadow: var(--bb-elevation-1, 0 2px 6px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.08));
+}
+.pg-list-card__updated { display:flex; align-items:center; gap:4px; height:40px; margin-bottom:16px; color:var(--g-kit-black-50, #939597); font-size:14px; line-height:20px; }
+.pg-list-card__updated button { display:grid; width:16px; height:16px; place-items:center; padding:0; border:0; background:transparent; cursor:pointer; }
+.pg-filter-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:28px; row-gap:16px; margin-bottom:16px; }
+.pg-filter-field { display:flex; min-width:0; flex-direction:column; gap:4px; color:var(--g-kit-black-80, #252528); font-size:14px; font-weight:800; line-height:20px; }
+.pg-filter-field :deep(.group-input) { width:100%; margin-bottom:0; }
+.pg-filter-field :deep(.form-label) { margin-bottom:0; color:var(--g-kit-black-80, #252528); font-size:14px; font-weight:800; line-height:20px; }
+.pg-filter-field :deep(.gkit-dd) { min-height:48px; border-radius:6px; }
+.pg-filter-field :deep(.dropdown-placeholder) { font-size:16px; line-height:24px; }
+.pg-filter-field--disabled :deep(.gkit-dd) { background:var(--g-kit-black-20, #eeeeef); }
+.pg-filter-field--cif { width:100%; }
+.pg-filter-field--cif :deep(input) { width:100%; min-width:0; height:48px; padding:0 12px; border:1px solid var(--g-kit-black-20, #eeeeef); border-radius:6px; background:var(--g-kit-white, #fff); box-sizing:border-box; color:var(--g-kit-black-80, #252528); font-family:inherit; font-size:16px; font-weight:600; line-height:24px; }
+.pg-filter-field--cif :deep(input::placeholder) { color:var(--g-kit-black-50, #939597); }
+.pg-table-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
+.pg-filter-actions { display:flex; gap:24px; }
+.pg-filter-actions :deep(.btn) { width:164px; min-height:40px; }
+.pg-filter-actions :deep(.btn-secondary) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-table-scroll { isolation:isolate; overflow:auto; border:1px solid var(--g-kit-black-20, #eeeeef); border-radius:6px; }
+.pg-table { table-layout:fixed; border-collapse:separate; border-spacing:0; color:var(--g-kit-black-80, #252528); font-size:14px; }
+/* Fixed table widths equal their colgroup totals, so the browser does not distribute
+   extra space into the sticky action column. */
+.pg-approval-table { width:2526px; }
+.pg-history-table { width:1507px; }
+.pg-list-table { width:3002px; }
+.pg-list-table--delegation { width:2762px; }
+.pg-list-table--selectable { width:3082px; }
+.pg-list-table--delegation.pg-list-table--selectable { width:2842px; }
+.pg-table th { min-width:160px; height:76px; padding:12px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-white, #fff); font-size:14px; font-weight:800; line-height:18px; text-align:left; }
+.pg-table td { height:68px; padding:8px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-white, #fff); font-weight:600; line-height:20px; }
+.pg-table tr:nth-child(even) td { background:var(--g-kit-black-10, #f8f8f8); }
+.pg-table tr:last-child td { border-bottom:0; }
+.pg-table th:last-child,.pg-table td:last-child { border-right:0; }
+.pg-table th.pg-table__select,.pg-table td.pg-table__select { min-width:80px; width:80px; text-align:center; }
+.pg-table th.pg-table__select,.pg-table td.pg-table__select { position:sticky; left:0; z-index:1; }
+.pg-table th.pg-table__select { z-index:2; }
+.pg-table__select input { appearance:none; display:inline-grid; width:20px; height:20px; margin:0; place-items:center; vertical-align:middle; border:2px solid var(--g-kit-black-50, #939597); border-radius:4px; background:transparent; cursor:pointer; }
+.pg-table__select input:checked { border-color:var(--g-kit-lime-50, #00ab4e); background:var(--g-kit-lime-50, #00ab4e); }
+.pg-table__select input:checked::after { width:9px; height:5px; border-left:2px solid white; border-bottom:2px solid white; content:''; transform:translateY(-1px) rotate(-45deg); }
+.pg-table__select input:focus-visible { outline:2px solid var(--g-kit-lime-50, #00ab4e); outline-offset:2px; }
+.pg-table th.pg-table__select input { border-color:var(--g-kit-white, #fff); }
+.pg-table th.pg-table__select input:checked { background:var(--g-kit-white, #fff); }
+.pg-table th.pg-table__select input:checked::after { border-color:var(--g-kit-lime-50, #00ab4e); }
+.pg-table__number { min-width:67px !important; width:67px; text-align:center !important; }
+.pg-table__cif { width:160px; }
+.pg-table__due { width:200px; }
+.pg-sort { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; }
+.pg-sort span { flex:none; }
+.pg-table__recommendation { width:220px; }
+.pg-table__name { min-width:155px; }
+.pg-table th.pg-table__actions,.pg-table td.pg-table__actions { position:sticky; right:0; z-index:2; width:220px; min-width:0; white-space:nowrap; }
+.pg-table th.pg-table__actions { z-index:3; box-shadow:inset 1px 0 0 rgba(255,255,255,.7); }
+.pg-table td.pg-table__actions { background:#fff; box-shadow:inset 1px 0 0 var(--g-kit-black-20, #eeeeef); }
+.pg-table tr:nth-child(even) td.pg-table__actions { background:#f8f8f8; }
+.pg-table__action-buttons { display:flex; align-items:center; gap:8px; }
+.pg-table__actions :deep(.btn) { width:fit-content; min-height:26px; padding:2px 8px; border-radius:4px; font-size:12px; line-height:18px; }
+.pg-table__actions :deep(.btn:first-child) { border-color:#ced0d2; color:var(--g-kit-black-60, #58585b); }
+.pg-table__action-buttons :deep(.btn:last-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-approval-table th.pg-table__actions,.pg-approval-table td.pg-table__actions,
+.pg-history-table th.pg-table__actions,.pg-history-table td.pg-table__actions { min-width:120px; width:120px; }
+.pg-table__empty { height:100px !important; text-align:center; }
+.pg-table__empty-message { position:sticky; left:0; display:block; width:min(100%, 1104px, calc(100vw - 48px)); text-align:center; }
+.pg-table-footer { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:62px; padding-top:12px; border-top:2px solid #eeeef0; }
+.pg-table-footer__summary { display:flex; flex-direction:column; gap:2px; color:var(--g-kit-black-60, #58585b); font-size:14px; line-height:20px; }
+.pg-table-footer__summary strong { color:var(--g-kit-black-80, #252528); font-size:14px; font-weight:800; }
+.pg-table-footer :deep(.pagination) { margin:0; }
+:deep(.sprint-module-shell__actions-inner .btn) { min-width:200px; }
+:deep(.sprint-module-shell__actions-inner .btn:disabled) { border-color:var(--g-kit-black-50, #939597); background:var(--g-kit-black-50, #939597); color:var(--g-kit-white, #fff); opacity:1; }
+:deep(.sprint-module-shell__actions-inner .btn-neutral:disabled) { border-color:var(--g-kit-black-40, #bbbdc0); background:var(--g-kit-black-10, #f8f8f8); color:var(--g-kit-black-50, #939597); }
+.pg-confirm-actions { display:flex; flex-direction:column; gap:8px; }
+.pg-confirm-actions :deep(.btn) { width:100%; }
+.pg-bulk-confirmation__copy { color:var(--g-kit-black-60, #58585b); font-size:14px; font-weight:600; line-height:20px; }
+.pg-bulk-confirmation__copy p { margin:0; font-size:inherit; line-height:inherit; }
+.pg-bulk-confirmation__copy p + p { margin-top:24px; }
+:global(.modal.custom-modal.pg-bulk-confirmation .custom-modal-footer) { padding-top:0; border-top:0; }
+
+@media(max-width:900px) {
+  .pg-list-card { padding:16px; }
+  .pg-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .pg-filter-field--cif { width:auto; }
+  .pg-filter-actions { gap:8px; }
+  .pg-filter-actions :deep(.btn) { width:auto; }
+  .pg-table-footer { align-items:flex-start; flex-direction:column; }
+}
+@media(max-width:560px) {
+  .pg-list-card { margin-top:0; padding:12px; }
+  .pg-filter-grid { grid-template-columns:minmax(0,1fr); }
+  .pg-table-toolbar { align-items:flex-start; flex-direction:column; }
+  .pg-filter-actions { width:100%; }
+  .pg-filter-actions :deep(.btn) { flex:1; }
+  .pg-table-footer :deep(.pagination) { max-width:100%; overflow:auto; }
+  :deep(.sprint-module-shell__actions-inner .btn) { min-width:0; flex:1; }
+}
+@media(max-width:767px) {
+  .pg-list-card { margin:0 0 16px; border:0; border-radius:0; box-shadow:none; }
+}
+</style>
