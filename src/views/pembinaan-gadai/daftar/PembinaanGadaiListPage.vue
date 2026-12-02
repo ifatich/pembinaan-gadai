@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { GButton, GDropdown, GInputText, GTablePagination } from '@/components'
+import { useRoute, useRouter } from 'vue-router'
+import { GButton, GDropdown, GInputText, GModalBottomSheet, GTablePagination } from '@/components'
 import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShell.vue'
 import RowsPerPage from '../shared/components/RowsPerPage.vue'
 import CoachingStatus from '../shared/components/CoachingStatus.vue'
-import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor } from '../shared/data/prototypeData'
+import DelegationDialog from '../delegasi/DelegationDialog.vue'
+import { surveySelectionMode } from '../survey/surveySelection'
+import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor, type PembinaanCase } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
 import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
 import '../shared/styles/table-scroll.css'
 
+const route = useRoute()
+const router = useRouter()
+const showDelegation = ref(false)
+const showBulkSurveyConfirmation = ref(false)
 const { roleLevel, profileRole, withRole, isPusat, canBulk } = usePembinaanRole()
 const rowsPerPage = ref(10)
 const activePage = ref(1)
@@ -41,12 +48,31 @@ const pageRows = computed(() => {
   const timestamp = (value: string) => { const [day, month, year] = value.split(' '); return Date.UTC(Number(year), months[month ?? ''] ?? 0, Number(day)) }
   return [...filteredRows.value].sort((a, b) => (timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1)).slice((activePage.value - 1) * rowsPerPage.value, activePage.value * rowsPerPage.value)
 })
+const selectionMode = computed(() => surveySelectionMode(selectedIds.value))
+const selectedCases = computed(() => pembinaanCases.filter(row => selectedIds.value.includes(row.id)))
 const allVisibleSelected = computed(() => pageRows.value.length > 0 && pageRows.value.every(row => selectedIds.value.includes(row.id)))
 watch(rowsPerPage, () => { activePage.value = 1 })
 function applyFilters() { appliedFilters.value = { cif: cifSearch.value, recommendation: rekomendasi.value, credit: jenisKredit.value, outlet: outlet.value }; activePage.value = 1 }
 function resetFilters() { wilayah.value = isPusat.value ? '' : 'jakarta-1'; area.value = roleLevel.value >= 1 ? 'senen' : 'all'; cabang.value = roleLevel.value >= 2 ? 'pasar-senen' : 'all'; outlet.value = roleLevel.value >= 3 ? 'atrium' : 'all'; jenisKredit.value = 'all'; rekomendasi.value = 'all'; cifSearch.value = ''; applyFilters() }
 function refreshList() { const now = new Date(); lastUpdated.value = `${now.toLocaleDateString('en-GB')}, ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(':', '.')}` }
 function onVisibleCheckboxChange(event: Event) { const visible = pageRows.value.map(row => row.id); selectedIds.value = (event.currentTarget as HTMLInputElement).checked ? [...new Set([...selectedIds.value, ...visible])] : selectedIds.value.filter(id => !visible.includes(id)) }
+function openDetail(row: PembinaanCase) { void router.push({ path: `/pembinaan-gadai/detail/${row.id}`, query: route.query }) }
+function openSurvey(row: PembinaanCase) {
+  if (selectionMode.value === 'bulk') return
+  const query = { ...route.query }
+  delete query.bulk
+  delete query.caseId
+  void router.push({ path: `/pembinaan-gadai/survey/${row.id}`, query })
+}
+function startSelectedSurvey() {
+  if (selectionMode.value === 'single' && selectedCases.value[0]) openSurvey(selectedCases.value[0])
+  else if (selectionMode.value === 'bulk') showBulkSurveyConfirmation.value = true
+}
+function openBulkSurvey() {
+  if (selectionMode.value !== 'bulk') return
+  showBulkSurveyConfirmation.value = false
+  void router.push({ path: '/pembinaan-gadai/survey', query: { ...route.query, bulk: '1', caseId: selectedIds.value } })
+}
 </script>
 
 <template>
@@ -135,8 +161,8 @@ function onVisibleCheckboxChange(event: Event) { const visible = pageRows.value.
               <td>{{ row.phone }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td>{{ creditTypeFor(row) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ row.lastCoachingDate }}</td>
               <td class="pg-table__actions">
                 <div class="pg-table__action-buttons">
-                  <GButton label="Lihat Detail" type="neutral" size="sm" disabled title="Detail akan tersedia pada tahap berikutnya" />
-                  <GButton label="Proses Survey" type="secondary" size="sm" disabled title="Survey akan tersedia pada tahap berikutnya" />
+                  <GButton label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
+                  <GButton label="Proses Survey" type="secondary" size="sm" :disabled="selectionMode === 'bulk'" @click="openSurvey(row)" />
                 </div>
               </td>
             </tr>
@@ -155,9 +181,14 @@ function onVisibleCheckboxChange(event: Event) { const visible = pageRows.value.
     </section>
 
     <template v-if="canBulk" #actions>
-      <GButton label="Delegasi" type="neutral" size="md" disabled />
-      <GButton label="Proses Survey" type="primary" size="md" disabled />
+      <GButton label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
+      <GButton label="Proses Survey" type="primary" size="md" :disabled="selectedIds.length === 0" @click="startSelectedSurvey" />
     </template>
+    <DelegationDialog v-model="showDelegation" :case-ids="selectedIds" @saved="selectedIds = []" />
+    <GModalBottomSheet v-model="showBulkSurveyConfirmation" title="Konfirmasi Proses Survey" size="sm" class="pg-bulk-confirmation">
+      <template #body><div class="pg-bulk-confirmation__copy"><p>Data yang dipilih akan diproses secara bersamaan. Pastikan aktivitas pembinaan, kondisi agunan, dan catatan pembinaan <strong>memiliki kondisi yang sama.</strong></p><p>Apakah Anda yakin ingin melanjutkan?</p></div></template>
+      <template #footer><div class="pg-confirm-actions"><GButton label="Cek Kembali" type="neutral" size="md" @click="showBulkSurveyConfirmation = false" /><GButton label="Ya, Proses Survey" type="primary" size="md" @click="openBulkSurvey" /></div></template>
+    </GModalBottomSheet>
   </SprintModuleShell>
 </template>
 

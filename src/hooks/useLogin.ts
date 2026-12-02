@@ -29,11 +29,7 @@ export function useLogin() {
       !target.startsWith('//') &&
       !target.startsWith('/\\')
     ) {
-      const { redirect: _redirect, roleSelection: _roleSelection, role: _role, ...forwardQueries } = route.query
-      router.push({
-        path: target,
-        query: forwardQueries,
-      })
+      router.push(target)
     } else {
       router.push('/beranda')
     }

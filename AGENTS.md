@@ -4,6 +4,6 @@ Prioritaskan kesesuaian Figma dan konsistensi design system. Gunakan komponen Ki
 
 Rute `/` adalah login, `/beranda` adalah beranda dan `/pembinaan-gadai` adalah daftar. Data pada `src/views/pembinaan-gadai/shared/data/prototypeData.ts` merupakan data contoh. Pertahankan role melalui `usePembinaanRole.ts`.
 
-Daftar berada di `src/views/pembinaan-gadai/daftar/`; komponen, data, role dan gaya tabel bersama berada di `src/views/pembinaan-gadai/shared/`. Detail, survey, delegasi, persetujuan dan riwayat belum disertakan pada rilis awal.
+Daftar berada di `src/views/pembinaan-gadai/daftar/`; komponen, data, role dan gaya tabel bersama berada di `src/views/pembinaan-gadai/shared/`. Detail, survey dan delegasi tersedia pada folder masing-masing. Persetujuan dan daftar riwayat belum disertakan. Survey dan delegasi menyimpan data prototype di localStorage, bukan backend.
 
 Jalankan `pnpm type-check`, `pnpm test` dan `pnpm build` setelah perubahan.

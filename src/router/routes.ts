@@ -4,4 +4,6 @@ export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'admin-login', component: () => import('../views/AdminLoginView.vue'), alias: ['/login', '/dashboard/login'] },
   { path: '/beranda', name: 'home', component: () => import('../views/HomeView.vue'), alias: ['/entry', '/homescreen'] },
   { path: '/pembinaan-gadai', name: 'pembinaan-gadai', component: () => import('../views/pembinaan-gadai/daftar/PembinaanGadaiListPage.vue') },
+  { path: '/pembinaan-gadai/detail/:caseId?', name: 'pembinaan-gadai-detail', component: () => import('../views/pembinaan-gadai/detail/PembinaanGadaiDetailPage.vue') },
+  { path: '/pembinaan-gadai/survey/:caseId?', name: 'pembinaan-gadai-survey', component: () => import('../views/pembinaan-gadai/survey/PembinaanGadaiSurveyPage.vue') },
 ]

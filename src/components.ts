@@ -19,3 +19,8 @@ export const GBadge = BadgeComponent
 export const GAlert = AlertComponent
 export const ModalBottomSheet = ModalBottomSheetComponent
 export const GModalBottomSheet = ModalBottomSheetComponent
+
+export { default as GInputSmallDate } from 'kitvue-public/src/components/Input/InputSmallDate.vue'
+export { default as GRadio } from 'kitvue-public/src/components/Radio/Radio.vue'
+export { default as GTextArea } from 'kitvue-public/src/components/Input/InputTextArea.vue'
+export { default as GTooltip } from 'kitvue-public/src/components/Tooltip/TooltipComponent.vue'
