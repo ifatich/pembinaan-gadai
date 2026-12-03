@@ -8,7 +8,7 @@ import { useAppAlert } from '@/hooks/useAppAlert'
 import { getPrototypeRoleForEmail } from '@/services/authService'
 import { useAuthStore } from '@/stores/authStore'
 
-export const DEMO_PASSWORD = 'Pegadaian2026!'
+export const DEMO_PASSWORD = 'demo'
 
 export function useLogin() {
   const router = useRouter()
