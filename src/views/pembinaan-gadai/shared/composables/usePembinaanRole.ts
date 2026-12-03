@@ -9,7 +9,7 @@ export function roleConfiguration(value: string) {
   const roleLevel = isPusat ? -1 : role.includes('wilayah') ? 0 : role.includes('area') ? 1 : role.includes('outlet') || role === 'penaksir' || role === 'kasir' ? 3 : 2
   const homeMenu = isPusat ? ['register'] : isPengelolaAgunan ? ['register', 'history'] : roleLevel === 0 ? ['register', 'approve', 'history'] : roleLevel === 3 ? ['register', 'delegate', 'history'] : ['register', 'approve', 'delegate', 'history']
   const names: Record<string, string> = { wilayah: 'Pemimpin Wilayah', area: 'Pemimpin Area', pinca: 'Pemimpin Cabang', cabang: 'Pemimpin Cabang', outlet: 'Pengelola Outlet', 'pengelola agunan': 'Pengelola Agunan', agunan: 'Pengelola Agunan', operasional: 'Pengelola Agunan', spi: 'SPI', rka: 'RKA', pusat: 'Pusat' }
-  return { isPusat, isPengelolaAgunan, roleLevel, homeMenu, canBulk: !isPusat && !isPengelolaAgunan, profileRole: names[role] || value }
+  return { isPusat, isPengelolaAgunan, roleLevel, homeMenu, canBulk: !isPusat, canSendDelegation: !isPusat && !isPengelolaAgunan, profileRole: names[role] || value }
 }
 
 export function usePembinaanRole() {
@@ -19,9 +19,10 @@ export function usePembinaanRole() {
   const isPusat = computed(() => config.value.isPusat)
   const isPengelolaAgunan = computed(() => config.value.isPengelolaAgunan)
   const canBulk = computed(() => config.value.canBulk)
+  const canSendDelegation = computed(() => config.value.canSendDelegation)
   const roleLevel = computed(() => config.value.roleLevel)
   const profileRole = computed(() => config.value.profileRole)
   const homeMenu = computed(() => config.value.homeMenu)
   const withRole = (path: string) => `${path}${typeof route.query.role === 'string' ? `?role=${encodeURIComponent(route.query.role)}` : ''}`
-  return { userRole, roleLevel, profileRole, withRole, isPusat, isPengelolaAgunan, canBulk, homeMenu }
+  return { userRole, roleLevel, profileRole, withRole, isPusat, isPengelolaAgunan, canBulk, canSendDelegation, homeMenu }
 }

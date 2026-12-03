@@ -16,7 +16,7 @@ const route = useRoute()
 const router = useRouter()
 const showDelegation = ref(false)
 const showBulkSurveyConfirmation = ref(false)
-const { roleLevel, profileRole, withRole, isPusat, canBulk } = usePembinaanRole()
+const { roleLevel, profileRole, withRole, isPusat, canBulk, canSendDelegation } = usePembinaanRole()
 const rowsPerPage = ref(10)
 const activePage = ref(1)
 const cifSearch = ref('')
@@ -181,7 +181,7 @@ function openBulkSurvey() {
     </section>
 
     <template v-if="canBulk" #actions>
-      <GButton label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
+      <GButton v-if="canSendDelegation" label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
       <GButton label="Proses Survey" type="primary" size="md" :disabled="selectedIds.length === 0" @click="startSelectedSurvey" />
     </template>
     <DelegationDialog v-model="showDelegation" :case-ids="selectedIds" @saved="selectedIds = []" />

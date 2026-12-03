@@ -6,7 +6,7 @@ describe('role akun demo pembinaan gadai', () => {
   it.each([
     ['wilayah', 0, true, false], ['area', 1, true, false],
     ['pinca', 2, true, false], ['outlet', 3, true, false],
-    ['agunan', 2, false, false], ['spi', -1, false, true], ['rka', -1, false, true],
+    ['agunan', 2, true, false], ['spi', -1, false, true], ['rka', -1, false, true],
   ])('memetakan %s ke cakupan dan aksi yang sesuai', (email, level, bulk, pusat) => {
     const role = getPrototypeRoleForEmail(`${email}@pegadaian.co.id`)
     expect(role).not.toBeNull()
@@ -14,6 +14,12 @@ describe('role akun demo pembinaan gadai', () => {
     expect(config.roleLevel).toBe(level)
     expect(config.canBulk).toBe(bulk)
     expect(config.isPusat).toBe(pusat)
+  })
+
+  it.each([['Pinca', true], ['Penaksir', true], ['Pengelola Agunan', false]])('menentukan aksi delegasi daftar untuk %s', (role, allowed) => {
+    const config = roleConfiguration(role)
+    expect(config.canSendDelegation).toBe(allowed)
+    expect(config.canBulk).toBe(true)
   })
 
   it.each([
