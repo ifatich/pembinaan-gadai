@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import BaseCard from '@/components/shared/card/Card.vue'
 import { GButton, GInputText } from '@/components'
 import { useAppAlert } from '@/hooks/useAppAlert'
-import { useLogin } from '@/hooks/useLogin'
+import { DEMO_PASSWORD, useLogin } from '@/hooks/useLogin'
 import LoginHeader from './LoginHeader.vue'
 
 const { username, password, loading, login } = useLogin()
@@ -12,6 +12,7 @@ const showPassword = ref(false)
 
 function selectDemoUser(email: string) {
   username.value = email
+  password.value = DEMO_PASSWORD
 }
 
 function showPasswordHelp() {

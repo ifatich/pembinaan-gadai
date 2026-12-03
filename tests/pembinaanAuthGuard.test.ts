@@ -5,7 +5,8 @@ import { authRedirect } from '../src/router/authGuard'
 const component = { template: '<div />' }
 function makeRouter(authenticated: boolean) {
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/', name: 'admin-login', component },
+    { path: '/', name: 'role-selection', component },
+    { path: '/login', name: 'admin-login', component },
     { path: '/beranda', name: 'home', component },
     { path: '/pembinaan-gadai/survey/:caseId?', name: 'survey', component },
   ] })
@@ -23,7 +24,10 @@ describe('login prototype', () => {
   it('mengizinkan akses login tanpa sesi dan halaman tujuan dengan sesi', async () => {
     const visitor = makeRouter(false)
     await visitor.push('/')
+    expect(visitor.currentRoute.value.name).toBe('role-selection')
+    await visitor.push('/login?role=Pinca')
     expect(visitor.currentRoute.value.name).toBe('admin-login')
+    expect(visitor.currentRoute.value.query.role).toBe('Pinca')
     const signedIn = makeRouter(true)
     await signedIn.push('/beranda')
     expect(signedIn.currentRoute.value.name).toBe('home')

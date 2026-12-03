@@ -2,7 +2,7 @@
 
 Prioritaskan kesesuaian Figma dan konsistensi design system. Gunakan komponen Kitvue dari `@/components`, `GButton` untuk tombol dan `GModalBottomSheet` untuk modal. Jangan mengubah `node_modules`.
 
-Rute `/` adalah login, `/beranda` adalah beranda dan `/pembinaan-gadai` adalah daftar. Data pada `src/views/pembinaan-gadai/shared/data/prototypeData.ts` merupakan data contoh. Pertahankan role melalui `usePembinaanRole.ts`.
+Rute `/` adalah pemilihan role, `/login` adalah login, `/beranda` adalah beranda dan `/pembinaan-gadai` adalah daftar. Data pada `src/views/pembinaan-gadai/shared/data/prototypeData.ts` merupakan data contoh. Pertahankan role melalui `usePembinaanRole.ts`.
 
 Daftar berada di `src/views/pembinaan-gadai/daftar/`; komponen, data, role dan gaya tabel bersama berada di `src/views/pembinaan-gadai/shared/`. Detail, survey dan delegasi tersedia pada folder masing-masing. Persetujuan dan daftar riwayat belum disertakan. Survey dan delegasi menyimpan data prototype di localStorage, bukan backend.
 

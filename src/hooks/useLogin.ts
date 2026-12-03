@@ -8,6 +8,8 @@ import { useAppAlert } from '@/hooks/useAppAlert'
 import { getPrototypeRoleForEmail } from '@/services/authService'
 import { useAuthStore } from '@/stores/authStore'
 
+export const DEMO_PASSWORD = 'Pegadaian2026!'
+
 export function useLogin() {
   const router = useRouter()
   const route = useRoute()
@@ -17,7 +19,7 @@ export function useLogin() {
   const roleQuery = typeof route.query.role === 'string' ? route.query.role : null
   const defaultDemoEmail = roleQuery ? `${roleQuery.toLowerCase()}@pegadaian.co.id` : 'kasir@pegadaian.co.id'
   const username = ref(roleQuery || requiresRoleSelection ? defaultDemoEmail : 'admin@pegadaian.co.id')
-  const password = ref('Pegadaian2026!')
+  const password = ref(DEMO_PASSWORD)
   const loading = ref(false)
   const { showAlert } = useAppAlert()
 

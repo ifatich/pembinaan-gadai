@@ -1,6 +1,6 @@
 # Pembinaan Gadai
 
-Prototype SPRINT untuk Daftar Pembinaan Gadai. Prototype mencakup login, beranda, daftar, detail, survey individual dan bulk, serta delegasi. Data contoh dan hasil aksi disimpan di browser, tanpa backend. Halaman selain login memerlukan sesi login prototype.
+Prototype SPRINT untuk Daftar Pembinaan Gadai. Prototype mencakup pemilihan role, login, beranda, daftar, detail, survey individual dan bulk, serta delegasi. Data contoh dan hasil aksi disimpan di browser, tanpa backend. Halaman pemilihan role dan login dapat diakses tanpa sesi; halaman lainnya memerlukan sesi login prototype.
 
 ```sh
 pnpm install

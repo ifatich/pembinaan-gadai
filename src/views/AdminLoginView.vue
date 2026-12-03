@@ -5,6 +5,7 @@ import pegadaianBuilding from '@/assets/images/sprint/pegadaian-building.webp'
 import pegadaianBuildingShadow from '@/assets/images/sprint/pegadaian-building-shadow.svg'
 import LoginForm from '@/components/modules/auth/login/LoginForm.vue'
 import { isAdminAuthenticated } from '@/services/authService'
+import { selectedRoleEmail } from './roleSelection'
 
 const router = useRouter()
 const route = useRoute()
@@ -29,10 +30,8 @@ function selectDemoUser(email: string) {
 
 onMounted(() => {
   if (typeof route.query.role === 'string') {
-    const matched = demoUsers.find((u) => u.role.toLowerCase() === (route.query.role as string).toLowerCase())
-    if (matched) {
-      selectDemoUser(matched.email)
-    }
+    const email = selectedRoleEmail(route.query.role) ?? demoUsers.find((user) => user.role.toLowerCase() === (route.query.role as string).toLowerCase())?.email
+    if (email) selectDemoUser(email)
   }
 
   if (isAdminAuthenticated() && route.query.roleSelection !== 'true' && !route.query.role) {
