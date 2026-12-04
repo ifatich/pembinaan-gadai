@@ -9,10 +9,12 @@ import RowsPerPage from '../shared/components/RowsPerPage.vue'
 import CoachingStatus from '../shared/components/CoachingStatus.vue'
 import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor, type PembinaanCase } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
+import { latestHistoryNote } from '../shared/data/historyNotes'
 import { surveySelectionMode } from '../survey/surveySelection'
-import { delegationDate, delegationForDisplay } from '../delegasi/delegationStorage'
+import { delegationDate, delegationForDisplay, formatDelegationSender } from '../delegasi/delegationStorage'
 import { readApprovalDecisions } from '../persetujuan/approvalStorage'
 import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
+import sortIcon from '@/assets/figma/pembinaan-gadai-sort.svg'
 import '../shared/styles/table-scroll.css'
 
 const route = useRoute()
@@ -53,7 +55,15 @@ const showDelegation = ref(false)
 const showBulkSurveyConfirmation = ref(false)
 const appliedFilters = ref({ cif: '', recommendation: 'all', credit: 'all', status: 'all', outlet: outlet.value })
 const sortAscending = ref(true)
-const historySortApplied = ref(false)
+const historySortField = ref<'total' | 'coached' | null>(null)
+// Data contoh riwayat menganggap seluruh pinjaman pada nasabah yang sudah dibina telah dibina.
+const coachedAmount = (row: PembinaanCase) => row.coachingStatus === 'Sudah Dibina' ? row.totalExposure : 0
+const historyNote = (row: PembinaanCase) => latestHistoryNote(localStorage, row)
+function sortHistory(field: 'total' | 'coached') {
+  sortAscending.value = historySortField.value === field ? !sortAscending.value : true
+  historySortField.value = field
+  activePage.value = 1
+}
 const lastUpdated = ref('10/08/2026, 10.00 AM')
 const delegationFor = (id: string) => delegationForDisplay(localStorage, id)
 
@@ -83,7 +93,7 @@ const pageRows = computed(() => {
   const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, Mei: 4, Jun: 5, Jul: 6, Agu: 7, Sep: 8, Okt: 9, Nov: 10, Des: 11 }
   const timestamp = (value: string) => { const [day, month, year] = value.split(' '); return Date.UTC(Number(year), months[month ?? ''] ?? 0, Number(day)) }
   const rows = [...filteredRows.value]
-  if (!isHistory.value || historySortApplied.value) rows.sort((a, b) => (isHistory.value ? a.totalExposure - b.totalExposure : timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1))
+  if (!isHistory.value || historySortField.value) rows.sort((a, b) => (isHistory.value ? (historySortField.value === 'coached' ? coachedAmount(a) - coachedAmount(b) : a.totalExposure - b.totalExposure) : timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1))
   return rows.slice((activePage.value - 1) * rowsPerPage.value, activePage.value * rowsPerPage.value)
 })
 const allVisibleSelected = computed(() => pageRows.value.length > 0 && pageRows.value.every((row) => selectedIds.value.includes(row.id)))
@@ -221,20 +231,20 @@ function openBulkSurvey() {
           <tr v-if="pageRows.length === 0"><td colspan="13" class="pg-table__empty">Data tidak ditemukan.</td></tr></tbody>
         </table>
         <table v-else-if="isHistory" class="pg-table pg-history-table">
-          <colgroup><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:150px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:210px"><col style="width:120px"></colgroup>
-          <thead><tr><th>No</th><th>CIF</th><th>Nama Nasabah</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = historySortApplied ? !sortAscending : true; historySortApplied = true; activePage = 1">Total Uang Pinjaman <span aria-hidden="true">↕</span></button></th><th>Status Pembinaan</th><th>Tanggal Pembinaan Terakhir</th><th class="pg-table__actions">Aksi</th></tr></thead>
-          <tbody><tr v-for="(row, index) in pageRows" :key="row.id"><td>{{ (activePage - 1) * rowsPerPage + index + 1 }}</td><td>{{ row.cif }}</td><td>{{ row.name }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ row.lastCoachingDate }}</td><td class="pg-table__actions"><GButton label="Lihat Detail" type="secondary" size="sm" @click="openDetail(row)" /></td></tr><tr v-if="pageRows.length === 0"><td colspan="9" class="pg-table__empty"><span class="pg-table__empty-message">Tidak ada data yang ditampilkan.</span></td></tr></tbody>
+          <colgroup><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:150px"><col style="width:200px"><col style="width:200px"><col style="width:220px"><col style="width:160px"><col style="width:200px"><col style="width:119px"></colgroup>
+          <thead><tr><th>No</th><th>CIF</th><th>Nama Nasabah</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th :aria-sort="historySortField === 'total' ? (sortAscending ? 'ascending' : 'descending') : 'none'"><button class="pg-sort" type="button" @click="sortHistory('total')">Total Uang Pinjaman <img :src="sortIcon" alt="" width="16" height="16"></button></th><th :aria-sort="historySortField === 'coached' ? (sortAscending ? 'ascending' : 'descending') : 'none'"><button class="pg-sort" type="button" @click="sortHistory('coached')">Total Uang Pinjaman Sudah di Bina <img :src="sortIcon" alt="" width="16" height="16"></button></th><th>Status Pembinaan</th><th>Catatan Terakhir</th><th class="pg-table__actions">Aksi</th></tr></thead>
+          <tbody><tr v-for="(row, index) in pageRows" :key="row.id"><td>{{ (activePage - 1) * rowsPerPage + index + 1 }}</td><td>{{ row.cif }}</td><td>{{ row.name }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td class="pg-history-amount">{{ formatRupiah(row.totalExposure) }}</td><td class="pg-history-amount">{{ formatRupiah(coachedAmount(row)) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ historyNote(row) }}</td><td class="pg-table__actions"><GButton label="Lihat Detail" type="secondary" size="sm" @click="openDetail(row)" /></td></tr><tr v-if="pageRows.length === 0"><td colspan="10" class="pg-table__empty"><span class="pg-table__empty-message">Tidak ada data yang ditampilkan.</span></td></tr></tbody>
         </table>
         <table v-else class="pg-table pg-list-table" :class="{ 'pg-list-table--delegation': isDelegation, 'pg-list-table--selectable': canBulk, 'pg-list-table--without-actions': !showRowActions }">
           <colgroup>
-            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col v-if="!isDelegation" style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col v-if="!isDelegation" style="width:240px"><col v-if="isDelegation" style="width:200px"><col style="width:200px"><col style="width:210px"><col v-if="showRowActions" style="width:220px">
+            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col v-if="!isDelegation" style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col v-if="!isDelegation" style="width:240px"><col v-if="isDelegation" style="width:200px"><col :style="{ width: isDelegation ? '180px' : '200px' }"><col :style="{ width: isDelegation ? '180px' : '210px' }"><col v-if="showRowActions" style="width:220px">
           </colgroup>
           <thead>
             <tr>
               <th v-if="canBulk" class="pg-table__select"><input type="checkbox" :checked="allVisibleSelected" aria-label="Pilih semua baris" @change="onVisibleCheckboxChange"></th>
               <th class="pg-table__number">No</th>
               <th class="pg-table__cif">CIF</th>
-              <th class="pg-table__due" :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = !sortAscending">Tanggal Jatuh Tempo Terdekat <span aria-hidden="true">↕</span></button></th>
+              <th class="pg-table__due" :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = !sortAscending">Tanggal Jatuh Tempo Terdekat <img v-if="isDelegation" :src="sortIcon" alt="" width="16" height="16"><span v-else aria-hidden="true">↕</span></button></th>
               <th class="pg-table__recommendation">Rekomendasi Pembinaan</th>
               <th class="pg-table__name">Nama Nasabah</th>
               <th>No. Handphone</th><th v-if="!isDelegation">Jumlah Nomor Kredit</th><th>Outlet</th><th>Total Uang Pinjaman</th><th>Total Taksiran</th><th>Potensi Minta Tambah</th><th v-if="!isDelegation">Jenis Kredit</th><th v-if="isDelegation">Pemberi Disposisi</th><th>Status Pembinaan</th><th>{{ isDelegation ? 'Tanggal Delegasi Pembinaan' : 'Tanggal Pembinaan Terakhir' }}</th>
@@ -249,7 +259,7 @@ function openBulkSurvey() {
               <td class="pg-table__due">{{ row.dueDate }}</td>
               <td class="pg-table__recommendation">{{ row.recommendation }}</td>
               <td class="pg-table__name">{{ row.name }}</td>
-              <td>{{ row.phone }}</td><td v-if="!isDelegation">{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td v-if="!isDelegation">{{ creditTypeFor(row) }}</td><td v-if="isDelegation">{{ delegationFor(row.id)?.sender || '-' }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ isDelegation ? delegationDate(delegationFor(row.id)?.date || '') : row.lastCoachingDate }}</td>
+              <td>{{ row.phone }}</td><td v-if="!isDelegation">{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td v-if="!isDelegation">{{ creditTypeFor(row) }}</td><td v-if="isDelegation">{{ formatDelegationSender(delegationFor(row.id)?.sender, row.id) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ isDelegation ? delegationDate(delegationFor(row.id)?.date || '') : row.lastCoachingDate }}</td>
               <td v-if="showRowActions" class="pg-table__actions">
                 <div class="pg-table__action-buttons">
                   <GButton label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
@@ -257,7 +267,7 @@ function openBulkSurvey() {
                 </div>
               </td>
             </tr>
-            <tr v-if="pageRows.length === 0"><td :colspan="(canBulk ? 16 : 15) - (isDelegation ? 2 : 0) - (showRowActions ? 0 : 1)" class="pg-table__empty"><span class="pg-table__empty-message">{{ isDelegation ? 'Tidak ada data yang ditampilkan.' : 'Data tidak ditemukan.' }}</span></td></tr>
+            <tr v-if="pageRows.length === 0"><td :colspan="(isDelegation ? 13 : 14) + (canBulk ? 1 : 0) + (showRowActions ? 1 : 0)" class="pg-table__empty"><span class="pg-table__empty-message">{{ isDelegation ? 'Tidak ada data yang ditampilkan.' : 'Data tidak ditemukan.' }}</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -329,12 +339,16 @@ function openBulkSurvey() {
 /* Fixed table widths equal their colgroup totals, so the browser does not distribute
    extra space into the sticky action column. */
 .pg-approval-table { width:2526px; }
-.pg-history-table { width:1507px; }
+.pg-history-table { width:1676px; }
+.pg-history-table th { min-width:0; line-height:20px; }
+.pg-history-table td.pg-history-amount { text-align:right; }
+.pg-history-table .pg-sort { gap:8px; cursor:pointer; }
+.pg-history-table .pg-sort img { flex:none; }
 .pg-list-table { width:3002px; }
-.pg-list-table--delegation { width:2762px; }
-.pg-list-table--delegation.pg-list-table--without-actions { width:2542px; }
+.pg-list-table--delegation { width:2712px; }
+.pg-list-table--delegation.pg-list-table--without-actions { width:2492px; }
 .pg-list-table--selectable { width:3082px; }
-.pg-list-table--delegation.pg-list-table--selectable { width:2842px; }
+.pg-list-table--delegation.pg-list-table--selectable { width:2792px; }
 .pg-table th { min-width:160px; height:76px; padding:12px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-white, #fff); font-size:14px; font-weight:800; line-height:18px; text-align:left; }
 .pg-table td { height:68px; padding:8px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-white, #fff); font-weight:600; line-height:20px; }
 .pg-table tr:nth-child(even) td { background:var(--g-kit-black-10, #f8f8f8); }
@@ -344,11 +358,23 @@ function openBulkSurvey() {
 .pg-table th.pg-table__select,.pg-table td.pg-table__select { position:sticky; left:0; z-index:1; }
 .pg-table th.pg-table__select { z-index:2; }
 .pg-table__select input { appearance:none; display:inline-grid; width:20px; height:20px; margin:0; place-items:center; vertical-align:middle; border:2px solid var(--g-kit-black-50, #939597); border-radius:4px; background:transparent; cursor:pointer; }
+.pg-list-table--delegation .pg-table__select input { width:24px; height:24px; }
+/* Kitvue input states otherwise override the selected table checkbox background. */
+.pg-list-table--delegation td.pg-table__select input:checked { background:var(--g-kit-lime-50, #00ab4e); }
+.pg-list-table--delegation th { line-height:20px; }
+.pg-list-table--delegation .pg-sort { cursor:pointer; }
+.pg-list-table--delegation .pg-sort img { flex:none; }
 .pg-table__select input:checked { border-color:var(--g-kit-lime-50, #00ab4e); background:var(--g-kit-lime-50, #00ab4e); }
 .pg-table__select input:checked::after { width:9px; height:5px; border-left:2px solid white; border-bottom:2px solid white; content:''; transform:translateY(-1px) rotate(-45deg); }
 .pg-table__select input:focus-visible { outline:2px solid var(--g-kit-lime-50, #00ab4e); outline-offset:2px; }
 .pg-table th.pg-table__select input { border-color:var(--g-kit-white, #fff); }
-.pg-table th.pg-table__select input:checked { background:var(--g-kit-white, #fff); }
+.pg-table th.pg-list-table--delegation .pg-table__select input { width:24px; height:24px; }
+/* Kitvue input states otherwise override the selected table checkbox background. */
+.pg-list-table--delegation td.pg-table__select input:checked { background:var(--g-kit-lime-50, #00ab4e); }
+.pg-list-table--delegation th { line-height:20px; }
+.pg-list-table--delegation .pg-sort { cursor:pointer; }
+.pg-list-table--delegation .pg-sort img { flex:none; }
+.pg-table__select input:checked { background:var(--g-kit-white, #fff); }
 .pg-table th.pg-table__select input:checked::after { border-color:var(--g-kit-lime-50, #00ab4e); }
 .pg-table__number { min-width:67px !important; width:67px; text-align:center !important; }
 .pg-table__cif { width:160px; }
@@ -365,8 +391,8 @@ function openBulkSurvey() {
 .pg-table__actions :deep(.btn) { width:fit-content; min-height:26px; padding:2px 8px; border-radius:4px; font-size:12px; line-height:18px; }
 .pg-table__actions :deep(.btn:first-child) { border-color:#ced0d2; color:var(--g-kit-black-60, #58585b); }
 .pg-table__action-buttons :deep(.btn-secondary:last-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
-.pg-approval-table th.pg-table__actions,.pg-approval-table td.pg-table__actions,
-.pg-history-table th.pg-table__actions,.pg-history-table td.pg-table__actions { min-width:120px; width:120px; }
+.pg-approval-table th.pg-table__actions,.pg-approval-table td.pg-table__actions { min-width:120px; width:120px; }
+.pg-history-table th.pg-table__actions,.pg-history-table td.pg-table__actions { min-width:119px; width:119px; }
 .pg-table__empty { height:100px !important; text-align:center; }
 .pg-table__empty-message { position:sticky; left:0; display:block; width:min(100%, 1104px, calc(100vw - 48px)); text-align:center; }
 .pg-table-footer { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:62px; padding-top:12px; border-top:2px solid #eeeef0; }

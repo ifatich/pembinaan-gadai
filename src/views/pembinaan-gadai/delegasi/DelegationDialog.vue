@@ -4,6 +4,7 @@ import { GButton, GDropdown, GInputSmallDate, GModalBottomSheet, GTextArea } fro
 import SubmissionSuccessIllustration from '@/components/shared/illustration/SubmissionSuccessIllustration.vue'
 import { saveCaseRecords } from '../shared/storage/prototypeStorage'
 import { getSessionUser } from '@/services/authService'
+import { delegationSenderFromUser } from './delegationStorage'
 
 const open = defineModel<boolean>({ default: false })
 const props = defineProps<{ caseIds: string[] }>()
@@ -39,7 +40,7 @@ function review() {
 }
 
 function save() {
-  saveCaseRecords(localStorage, 'delegasi', props.caseIds, { officer: officer.value, date: date.value, note: note.value, sender: getSessionUser()?.namaLengkap || 'Petugas Pembinaan' })
+  saveCaseRecords(localStorage, 'delegasi', props.caseIds, { officer: officer.value, date: date.value, note: note.value, sender: delegationSenderFromUser(getSessionUser()) })
   confirm.value = false
   success.value = true
   emit('saved')

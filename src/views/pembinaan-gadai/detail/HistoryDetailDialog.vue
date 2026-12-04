@@ -6,7 +6,7 @@ import goldPhoto from '@/assets/figma/pembinaan-riwayat/emas.png'
 import businessPhoto from '@/assets/figma/pembinaan-riwayat/usaha.png'
 
 const open = defineModel<boolean>({ default: false })
-const props = defineProps<{ officer: string; date: string; highExposure: boolean; inspection?: boolean; collateral?: Array<{ number: string; name: string }>; inspectionResult?: { conformity: string; notes: string } | null; survey?: { activities?: string[]; appraisal?: string; condition?: string; outcome?: string; commitmentDate?: string; notes?: string; business?: Record<string, string>; photoSetKey?: string | null } | null }>()
+const props = defineProps<{ officer: string; date: string; highExposure: boolean; exampleOutcome?: string; inspection?: boolean; collateral?: Array<{ number: string; name: string }>; inspectionResult?: { conformity: string; notes: string } | null; survey?: { activities?: string[]; appraisal?: string; condition?: string; outcome?: string; commitmentDate?: string; notes?: string; business?: Record<string, string>; photoSetKey?: string | null } | null }>()
 const savedPhotos = computed(() => {
   if (!props.survey?.photoSetKey) return []
   try { return Object.values(JSON.parse(localStorage.getItem(props.survey.photoSetKey) || '{}') as Record<string, string>) } catch { return [] }
@@ -25,7 +25,7 @@ const rows = computed(() => [
   ] : []),
   ['Taksiran Nilai Agunan', props.survey ? props.survey.appraisal || '-' : 'Taksiran nilai agunan masih sama dengan kondisi awal permohonan kredit'],
   ['Kondisi Barang Jaminan', props.survey ? props.survey.condition || '-' : 'Masih lengkap & kondisi baik'],
-  ['Catatan Pembinaan', props.survey ? props.survey.outcome || '-' : 'Nasabah ingin mengajukan perpanjangan'],
+  ['Catatan Pembinaan', props.survey ? props.survey.outcome || '-' : props.exampleOutcome || 'Nasabah ingin mengajukan perpanjangan'],
   ['Tanggal Komitmen Nasabah', props.survey ? props.survey.commitmentDate || '-' : '20 Agustus 2026'],
 ])
 </script>

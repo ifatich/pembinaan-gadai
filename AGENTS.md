@@ -123,3 +123,15 @@ Kustomisasi `:deep` atau `:global` yang diperlukan untuk komponen pihak ketiga b
 ### Keputusan persetujuan
 
 - `persetujuan/ApprovalDecisionDialogs.vue` digunakan bersama oleh daftar dan detail persetujuan untuk konfirmasi, penyimpanan keputusan prototype, dan pesan berhasil. Halaman detail menggunakan action bar `SprintModuleShell` untuk Tolak dan Setujui; setelah keputusan disimpan dan pesan ditutup, pengguna kembali ke daftar persetujuan.
+
+### Tabel riwayat pembinaan
+
+- Tabel riwayat mengikuti Figma node `103:18691`: total pinjaman, total yang sudah dibina, status, catatan terakhir, dan aksi. Pengurutan nominal berlaku untuk masing-masing kolom; aksi tetap terlihat saat scroll horizontal.
+- Sesuai instruksi sebelumnya, daftar riwayat tetap hanya berisi nasabah berstatus sudah dibina. Data contoh menganggap seluruh pinjaman nasabah tersebut sudah dibina. Catatan menggunakan hasil Catatan Pembinaan dari survey atau catatan pemeriksaan agunan terbaru berdasarkan `savedAt` bila tersedia. Jika belum ada hasil, gunakan data contoh yang sesuai rekomendasi dan sama dengan dialog detail; survey lama tanpa waktu penyimpanan tidak memiliki urutan waktu yang pasti.
+
+### Tabel penerimaan delegasi
+
+- Tabel penerimaan delegasi menggunakan ukuran kolom, checkbox 24 px, dan ikon pengurutan Figma node `220:18938`. Kolom aksi tetap memakai dua tombol Kitvue sesuai instruksi pengguna: Lihat Detail dan Proses Survey untuk Penaksir dan Pengelola Agunan; Pemimpin Cabang tidak memiliki checkbox bulk atau aksi sesuai matriks role.
+- Data contoh penerimaan delegasi ditampilkan melalui `delegationForDisplay`; data delegasi yang disimpan pengguna tetap diprioritaskan. Lebar tabel menyesuaikan checkbox dan kolom aksi yang tersedia pada role.
+
+- Pemberi disposisi disimpan sebagai `NIK - Nama Pegawai` menggunakan `nik` atau `nip` dan `namaLengkap` sesi. Data lama yang tidak menyimpan identitas lengkap ditampilkan menggunakan identitas dummy yang bervariasi dan stabil berdasarkan ID nasabah.

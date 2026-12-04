@@ -6,6 +6,7 @@ import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShel
 import ModuleSectionCard from '@/components/shared/card/ModuleSectionCard.vue'
 import { creditTypeFor, formatRupiah, loansFor, pembinaanCases, potentialFor } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
+import { exampleHistoryNote } from '../shared/data/historyNotes'
 import HistoryDetailDialog from './HistoryDetailDialog.vue'
 import ApprovalDecisionDialogs from '../persetujuan/ApprovalDecisionDialogs.vue'
 import { readApprovalDecisions, type ApprovalDecision } from '../persetujuan/approvalStorage'
@@ -169,7 +170,7 @@ function openHistory(officer: string, date: string, saved = false, inspection = 
     </template>
     <template v-else-if="!isHistory" #actions><GButton label="Proses Survey" type="primary" size="md" @click="goToSurvey" /></template>
     <ApprovalDecisionDialogs v-if="isApproval" v-model="approvalConfirm" :case-ids="[caseId]" :action="approvalAction" @saved="approvalSaved" @finished="approvalFinished" />
-    <HistoryDetailDialog v-model="historyDialogOpen" :officer="selectedHistory.officer" :date="selectedHistory.date" :high-exposure="isHighExposure(customer.totalExposure)" :survey="selectedHistory.saved ? savedSurvey : null" :inspection="selectedHistory.inspection" :collateral="selectedHistory.savedInspection ? savedInspection?.items : customerLoans.map((loan, index) => ({ number: loan.number, name: collateralNames[index] || '-' }))" :inspection-result="selectedHistory.savedInspection ? savedInspection : null" />
+    <HistoryDetailDialog v-model="historyDialogOpen" :officer="selectedHistory.officer" :date="selectedHistory.date" :high-exposure="isHighExposure(customer.totalExposure)" :survey="selectedHistory.saved ? savedSurvey : null" :inspection="selectedHistory.inspection" :collateral="selectedHistory.savedInspection ? savedInspection?.items : customerLoans.map((loan, index) => ({ number: loan.number, name: collateralNames[index] || '-' }))" :inspection-result="selectedHistory.savedInspection ? savedInspection : null" :example-outcome="exampleHistoryNote(customer)" />
   </SprintModuleShell>
 </template>
 

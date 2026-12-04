@@ -132,7 +132,7 @@ async function saveSurvey() {
       photoSetKey = `pembinaan-survey-photos:${crypto.randomUUID()}`
       localStorage.setItem(photoSetKey, JSON.stringify(Object.fromEntries(entries)))
     }
-    saveCaseRecords(localStorage, 'survey', caseIds.value, { activities: selectedActivities.value, ...(highExposure.value ? { business: { ...business }, photoSetKey: photoSetKey || null } : {}), appraisal: appraisal.value, condition: condition.value, outcome: outcome.value, commitmentDate: commitmentDate.value, notes: notes.value })
+    saveCaseRecords(localStorage, 'survey', caseIds.value, { savedAt: new Date().toISOString(), activities: selectedActivities.value, ...(highExposure.value ? { business: { ...business }, photoSetKey: photoSetKey || null } : {}), appraisal: appraisal.value, condition: condition.value, outcome: outcome.value, commitmentDate: commitmentDate.value, notes: notes.value })
     // A new survey creates a new pending decision for each selected customer.
     clearApprovalDecisions(localStorage, caseIds.value)
     confirmSave.value = false

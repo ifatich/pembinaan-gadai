@@ -1,5 +1,30 @@
 export type DelegationRecord = { officer: string; date: string; note: string; sender?: string }
 
+
+// Identitas contoh stabil berdasarkan ID nasabah untuk data prototype yang belum lengkap.
+const exampleSenders = [
+  'P12345 - Aisyah Dhelistya',
+  'P93671 - Nafisah Nur Zakiyah',
+  'P89201 - Thoriq Sadad',
+  'P34726 - Rizky Pratama',
+  'P48153 - Siti Rahmawati',
+  'P67218 - Andi Prasetyo',
+]
+function exampleSenderForCase(caseId = ''): string {
+  const number = Number(caseId.match(/\d+$/)?.[0] || 1)
+  return exampleSenders[(Math.max(1, number) - 1) % exampleSenders.length]!
+}
+export function formatDelegationSender(sender?: string | null, caseId?: string): string {
+  const value = sender?.trim() || ''
+  return /^[A-Za-z0-9]+\s+-\s+\S/.test(value) ? value : exampleSenderForCase(caseId)
+}
+
+export function delegationSenderFromUser(user: { nik?: string; nip?: string; namaLengkap?: string } | null): string {
+  const nik = user?.nik?.trim() || user?.nip?.trim()
+  const name = user?.namaLengkap?.trim()
+  return nik && name ? `${nik} - ${name}` : exampleSenderForCase()
+}
+
 export function readDelegation(storage: Pick<Storage, 'getItem'>, caseId: string): DelegationRecord | null {
   try {
     const value: unknown = JSON.parse(storage.getItem(`pembinaan-delegasi:${caseId}`) || 'null')
@@ -18,11 +43,11 @@ const sampleDelegationIds = [
   'PG-000013', 'PG-000014',
 ]
 const sampleDelegations: Record<string, DelegationRecord> = Object.fromEntries(
-  sampleDelegationIds.map((id, index) => [id, {
+  sampleDelegationIds.map(id => [id, {
     officer: 'POJ12532 - Agung Sedayu - CP Pasar Senen',
-    date: index % 2 === 0 ? '2026-08-20' : '2026-08-21',
+    date: '2026-07-08',
     note: '',
-    sender: 'Petugas Pembinaan',
+    sender: exampleSenderForCase(id),
   }]),
 )
 
