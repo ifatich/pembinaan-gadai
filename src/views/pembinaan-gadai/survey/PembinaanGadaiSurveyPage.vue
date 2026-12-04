@@ -10,6 +10,7 @@ import MobileStepperBanner from '@/components/shared/stepper/MobileStepperBanner
 import SubmissionSuccessIllustration from '@/components/shared/illustration/SubmissionSuccessIllustration.vue'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
 import { saveCaseRecords } from '../shared/storage/prototypeStorage'
+import { clearApprovalDecisions } from '../persetujuan/approvalStorage'
 import { businessSections, photoFields, type BusinessKey, type PhotoKey } from './highExposureSurvey'
 import SurveyPhotoField from './SurveyPhotoField.vue'
 import { selectedSurveyCaseIds, surveyUsesHighExposure } from './surveySelection'
@@ -132,6 +133,8 @@ async function saveSurvey() {
       localStorage.setItem(photoSetKey, JSON.stringify(Object.fromEntries(entries)))
     }
     saveCaseRecords(localStorage, 'survey', caseIds.value, { activities: selectedActivities.value, ...(highExposure.value ? { business: { ...business }, photoSetKey: photoSetKey || null } : {}), appraisal: appraisal.value, condition: condition.value, outcome: outcome.value, commitmentDate: commitmentDate.value, notes: notes.value })
+    // A new survey creates a new pending decision for each selected customer.
+    clearApprovalDecisions(localStorage, caseIds.value)
     confirmSave.value = false
     saveComplete.value = true
   } catch {

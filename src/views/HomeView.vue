@@ -50,12 +50,15 @@ type ModuleTile = {
 
 const allModuleTiles: ModuleTile[] = [
   { label: 'Daftar Pembinaan Gadai', icon: 'register', to: '/pembinaan-gadai' },
+  { label: 'Persetujuan Pembinaan Gadai', icon: 'approve', to: '/persetujuan-pembinaan-gadai' },
+  { label: 'Delegasi Pembinaan Gadai', icon: 'delegate', to: '/delegasi-pembinaan-gadai' },
+  { label: 'Riwayat Pembinaan Gadai', icon: 'history', to: '/riwayat-pembinaan-gadai' },
 ]
 const moduleTiles = computed(() => allModuleTiles.filter(tile => homeMenu.value.includes(tile.icon)))
 
 const taskItems: Array<{ label: string; count: string; icon: 'topup' | 'gadai' | 'repeat'; to?: string }> = [
   { label: 'Topup Kredit', count: '12', icon: 'topup' },
-  { label: 'Pengajuan Gadai', count: '8', icon: 'gadai' },
+  { label: 'Pengajuan Gadai', count: '8', icon: 'gadai', to: '/pengajuan-gadai' },
   { label: 'Repeat Order Kredit', count: '20', icon: 'repeat' },
 ] as const
 

@@ -1,0 +1,641 @@
+<script setup lang="ts">
+import { computed, inject, ref, watch } from 'vue'
+import {
+  GAlert,
+  GButton,
+  GInputText,
+  GInputNominalStart,
+  GLoading,
+  GRadio,
+} from '@/components'
+import ModuleSectionCard from '@/components/shared/card/ModuleSectionCard.vue'
+import PembinaanGadaiAutoValueField from '@/components/modules/pembinaan-gadai/PembinaanGadaiAutoValueField.vue'
+import {
+  calculateGadaiLoan,
+  getMaximumGadaiLoan,
+  getGadaiLoanTier,
+} from '@/utils/gadaiLoanCalculation'
+import { tariffChangeOptions } from '@/components/modules/pembinaan-gadai/pembinaanGadaiOptions'
+import { pembinaanGadaiFlowKey } from '../pembinaanGadaiFlow'
+
+const infoIcon = new URL('../../../../../node_modules/kitvue-public/src/assets/images/icon-info.svg', import.meta.url).href
+
+const flow = inject(pembinaanGadaiFlowKey)
+if (!flow) throw new Error('PembinaanGadai flow context is unavailable')
+
+const dataLoanOpen = ref(true)
+const facilityOpen = ref(true)
+const loanAmountError = ref('')
+const isCalculating = ref(false)
+const { loanAmount, tariffChange, tariffRate, isCalculated } = flow
+
+const tariffPeriodLabel = computed(() => {
+  if (flow.fields.value.skemaTarif?.includes('10 Hari')) {
+    return 'Per 10 Hari'
+  }
+  return 'Per 15 Hari'
+})
+
+const totalEstimatedValue = computed(() => flow.collaterals.value.reduce(
+  (total, collateral) => total + collateral.estimatedValue,
+  0,
+))
+const maximumNormalLoan = computed(() => Math.floor(totalEstimatedValue.value * 0.8))
+const maximumRatingLoan = computed(() => getMaximumGadaiLoan(totalEstimatedValue.value))
+const loanAmountValue = computed(() => Number(loanAmount.value.replace(/\D/g, '')) || 0)
+const selectedTier = computed(() => getGadaiLoanTier(loanAmountValue.value))
+const numericTariffRate = computed(() => {
+  if (!tariffRate.value) return 1.2
+  const parsed = Number(tariffRate.value.replace(',', '.'))
+  return Number.isFinite(parsed) ? parsed : 1.2
+})
+const appliedTariffRate = computed(() => {
+  if (tariffChange.value === 'Iya') {
+    return numericTariffRate.value
+  }
+  return selectedTier.value?.tariffRate ?? 1.2
+})
+const fixedTariffRate = computed(() => selectedTier.value?.tariffRate ?? 1.2)
+const displayedTariffRate = computed(() => {
+  if (tariffChange.value === 'Iya') {
+    return tariffRate.value || '1,2'
+  }
+  return '1,2'
+})
+const selectedTierLabel = computed(() => selectedTier.value
+  ? `${selectedTier.value.group} (${selectedTier.value.code})`
+  : 'Terisi otomatis')
+const loanDurationDays = computed(() => Number.parseInt(flow.fields.value.jangkaWaktu, 10))
+const formatCurrency = (value: number) => new Intl.NumberFormat('id-ID').format(value)
+const formatTariffRate = (value: number | undefined) => (
+  value === undefined || !Number.isFinite(value)
+    ? 'Terisi otomatis'
+    : `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value)}%`
+)
+const specialTariffLabel = computed(() => tariffChange.value === 'Iya'
+  ? `${formatTariffRate(appliedTariffRate.value)} ${tariffPeriodLabel.value}`
+  : '-')
+const autoValue = (value: number | undefined) => (
+  value === undefined ? 'Terisi otomatis' : `Rp${formatCurrency(value)}`
+)
+
+const calculation = computed(() => {
+  if (!isCalculated.value) return null
+
+  return calculateGadaiLoan(
+    loanAmountValue.value,
+    totalEstimatedValue.value,
+    appliedTariffRate.value,
+    loanDurationDays.value,
+  ) ?? null
+})
+
+const updateTariffRate = (value: string) => {
+  tariffRate.value = value.replace(/[^\d,]/g, '').replace(/(,.*),/g, '$1')
+}
+
+watch(tariffChange, (newVal) => {
+  if (newVal === 'Tidak') {
+    tariffRate.value = '1,2'
+  } else if (!tariffRate.value) {
+    tariffRate.value = '1,2'
+  }
+  isCalculated.value = false
+  loanAmountError.value = ''
+})
+
+watch(loanAmount, () => {
+  isCalculated.value = false
+  loanAmountError.value = ''
+})
+
+watch(tariffRate, () => {
+  if (tariffChange.value === 'Iya') {
+    isCalculated.value = false
+    loanAmountError.value = ''
+  }
+})
+
+const calculateLoan = async () => {
+  if (loanAmountValue.value < 50_000) {
+    loanAmountError.value = 'Nominal uang pinjaman minimal Rp50.000.'
+    return
+  }
+  if (!selectedTier.value) {
+    loanAmountError.value = 'Golongan uang pinjaman tidak ditemukan.'
+    return
+  }
+  if (!Number.isFinite(appliedTariffRate.value) || appliedTariffRate.value <= 0) {
+    loanAmountError.value = 'Masukkan tarif lebih dari 0.'
+    return
+  }
+  if (!Number.isFinite(loanDurationDays.value) || loanDurationDays.value <= 0) {
+    loanAmountError.value = 'Jangka waktu pinjaman tidak valid.'
+    return
+  }
+
+  const result = calculateGadaiLoan(
+    loanAmountValue.value,
+    totalEstimatedValue.value,
+    appliedTariffRate.value,
+    loanDurationDays.value,
+  )
+  if (!result) {
+    loanAmountError.value = 'Data pinjaman tidak dapat dihitung.'
+    return
+  }
+  if (loanAmountValue.value > result.loanLimit) {
+    loanAmountError.value = `Nominal uang pinjaman maksimal Rp${formatCurrency(result.loanLimit)} untuk golongan ${result.tier.code}.`
+    return
+  }
+
+  loanAmountError.value = ''
+  isCalculating.value = true
+  try {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 1200))
+    isCalculated.value = true
+  } finally {
+    isCalculating.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="form-content pembinaan-gadai-facility-content">
+    <div class="form-card pembinaan-gadai-facility-card">
+      <ModuleSectionCard title="Data Uang Pinjaman" v-model="dataLoanOpen">
+        <div class="pembinaan-gadai-facility-section">
+          <section class="pembinaan-gadai-facility-block" aria-labelledby="pembinaan-gadai-pawn-info">
+            <h3 id="pembinaan-gadai-pawn-info">Informasi Gadai</h3>
+            <div class="pembinaan-gadai-loan-summary">
+              <div class="pembinaan-gadai-info-item">
+                <strong>Total Taksiran</strong>
+                <span>: Rp{{ formatCurrency(totalEstimatedValue) }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Maksimal Pinjaman Normal</strong>
+                <span>: Rp{{ formatCurrency(maximumNormalLoan) }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Maksimal Pinjaman Customer Rating</strong>
+                <span>: Rp{{ formatCurrency(maximumRatingLoan) }}</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="pembinaan-gadai-rating-alert">
+            <GAlert
+              label="Nasabah mendapatkan rating Platinum Plus Holding."
+              color="light-blue"
+              variant="info"
+            />
+          </div>
+
+          <div class="pembinaan-gadai-loan-input-grid">
+            <div class="pembinaan-gadai-loan-field">
+              <label for="pembinaan-gadai-loan-amount">Uang Pinjaman</label>
+              <div class="pembinaan-gadai-loan-input-row">
+                <GInputNominalStart
+                  id="pembinaan-gadai-loan-amount"
+                  v-model="loanAmount"
+                  class="pembinaan-gadai-loan-input"
+                  unit="Rupiah"
+                  placeholder="Masukkan nominal"
+                  :disabled="isCalculating"
+                />
+                <GButton
+                  label="Hitung"
+                  type="secondary"
+                  size="lg"
+                  :disabled="isCalculating"
+                  @click="calculateLoan"
+                />
+              </div>
+              <p v-if="loanAmountError" class="pembinaan-gadai-facility-error" role="alert">
+                {{ loanAmountError }}
+              </p>
+            </div>
+
+            <PembinaanGadaiAutoValueField
+              label="Golongan Uang Pinjaman"
+              :value="selectedTierLabel"
+            />
+          </div>
+        </div>
+      </ModuleSectionCard>
+
+      <ModuleSectionCard title="Fasilitas Pinjaman" v-model="facilityOpen">
+        <div class="pembinaan-gadai-facility-section">
+          <section class="pembinaan-gadai-facility-block" aria-labelledby="pembinaan-gadai-facility-details">
+            <h3 id="pembinaan-gadai-facility-details">Detail Fasilitas Pinjaman</h3>
+            <div class="pembinaan-gadai-detail-grid">
+              <div class="pembinaan-gadai-info-item">
+                <strong>Tarif Fixed</strong>
+                <span>: {{ formatTariffRate(fixedTariffRate) }} {{ tariffPeriodLabel }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong class="pembinaan-gadai-special-rate-label">
+                  Tarif Khusus
+                  <img :src="infoIcon" alt="" aria-hidden="true" />
+                </strong>
+                <span>: {{ specialTariffLabel }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Sewa Modal</strong>
+                <span>: {{ autoValue(calculation?.periodicRental) }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Total Sewa Modal</strong>
+                <span>: {{ autoValue(calculation?.totalRental) }}</span>
+              </div>
+            </div>
+          </section>
+
+          <fieldset class="pembinaan-gadai-tariff-options">
+            <legend>Perubahan Tarif</legend>
+            <GRadio
+              v-model="tariffChange"
+              :items="tariffChangeOptions"
+            />
+          </fieldset>
+
+          <div class="pembinaan-gadai-rate-row">
+            <GInputText
+              id="pembinaan-gadai-tariff-rate"
+              class="pembinaan-gadai-rate-input"
+              :model-value="displayedTariffRate"
+              type="text"
+              :disabled="tariffChange !== 'Iya' || isCalculating"
+              aria-label="Tarif perubahan"
+              @update:model-value="updateTariffRate"
+            >
+              <template #suffix>
+                <span class="pembinaan-gadai-rate-suffix">%</span>
+              </template>
+            </GInputText>
+            <span class="pembinaan-gadai-rate-period">{{ tariffPeriodLabel }}</span>
+          </div>
+
+          <hr class="pembinaan-gadai-facility-divider">
+
+          <section class="pembinaan-gadai-facility-block" aria-labelledby="pembinaan-gadai-customer-receipt">
+            <h3 id="pembinaan-gadai-customer-receipt">Informasi Diterima Nasabah</h3>
+            <div class="pembinaan-gadai-detail-grid">
+              <div class="pembinaan-gadai-info-item">
+                <strong>Biaya Administrasi</strong>
+                <span>: {{ autoValue(calculation?.administrationFee) }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Biaya Premi</strong>
+                <span>: {{ autoValue(calculation?.premiumFee) }}</span>
+              </div>
+              <div class="pembinaan-gadai-info-item">
+                <strong>Diterima Nasabah</strong>
+                <span>: {{ autoValue(calculation?.receivedAmount) }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </ModuleSectionCard>
+    </div>
+  </div>
+
+  <GLoading
+    v-model="isCalculating"
+    class="kitvue-loading pembinaan-gadai-loading"
+    :count="0"
+    title="Memproses Data"
+    persistent
+  />
+</template>
+
+<style scoped lang="scss">
+.pembinaan-gadai-facility-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pembinaan-gadai-facility-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    color: var(--g-kit-black-80, #252528);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    font-weight: var(--g-kit-font-weight-bold, 800);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+  }
+}
+
+.pembinaan-gadai-loan-summary,
+.pembinaan-gadai-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 12px;
+}
+
+.pembinaan-gadai-info-item {
+  display: grid;
+  grid-template-columns: 165px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  color: var(--g-kit-black-80, #252528);
+  font-size: var(--g-kit-font-size-omicron, 16px);
+  line-height: var(--g-kit-line-height-omicron, 24px);
+
+  strong {
+    font-weight: var(--g-kit-font-weight-bold, 800);
+  }
+
+  > span {
+    font-weight: var(--g-kit-font-weight-normal, 600);
+  }
+}
+
+.pembinaan-gadai-rating-alert {
+  :deep(.alert) {
+    margin: 0;
+    padding: 12px;
+    border: 0;
+    border-radius: 6px;
+    background-color: var(--g-kit-blue-10, #e8f1f9);
+    background-image: url('kitvue-public/src/assets/images/alerts/aksen-blue.svg');
+    background-repeat: no-repeat;
+    background-position: right center;
+    background-size: contain;
+    color: var(--g-kit-black-80, #252528);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+  }
+}
+
+.pembinaan-gadai-loan-input-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.pembinaan-gadai-loan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  > label {
+    color: var(--g-kit-black-80, #252528);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    font-weight: var(--g-kit-font-weight-bold, 800);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+  }
+}
+
+.pembinaan-gadai-loan-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.65fr) minmax(88px, 1fr);
+  align-items: stretch;
+  gap: 24px;
+}
+
+.pembinaan-gadai-loan-input {
+  min-width: 0;
+  margin-top: 0px !important;
+}
+
+.pembinaan-gadai-calculate-button {
+  width: 100%;
+  // height: 72px;
+  padding: 0 16px;
+  border: 1px solid var(--g-kit-lime-50, #00ab4e);
+  border-radius: 8px;
+  background-color: var(--g-kit-white, #ffffff);
+  color: var(--g-kit-lime-50, #00ab4e);
+  font-size: 24px;
+  font-weight: var(--g-kit-font-weight-bold, 800);
+}
+
+// ::deep(.form-card .group-input) {
+//   margin-top: 0;
+// }
+
+// :deep(.pembinaan-gadai-loan-input .custom-input-group-icon) {
+//   height: 72px;
+//   overflow: hidden;
+//   border-radius: 8px;
+// }
+
+// :deep(.pembinaan-gadai-loan-input .input-group-text) {
+//   min-width: 134px;
+//   height: 70px;
+//   justify-content: center;
+//   font-size: 24px;
+// }
+
+// :deep(.pembinaan-gadai-loan-input .form-control) {
+//   height: 70px;
+//   font-size: 24px;
+// }
+
+.pembinaan-gadai-facility-error {
+  margin: 4px 0 0;
+  color: var(--g-kit-red-50, #ae1e22);
+  font-size: var(--g-kit-font-size-omega, 12px);
+  line-height: var(--g-kit-line-height-omega, 18px);
+}
+
+.pembinaan-gadai-special-rate-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  img {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.pembinaan-gadai-tariff-options {
+  width: min(100%, 393px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    float: none;
+    width: auto;
+    margin: 0 0 8px;
+    color: var(--g-kit-black-80, #252528);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    font-weight: var(--g-kit-font-weight-bold, 800);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+  }
+
+  :deep(.radio-container) {
+    gap: 8px;
+  }
+
+  :deep(.radio-column) {
+    margin: 0;
+  }
+
+  :deep(.radio-content) {
+    min-height: 48px;
+    padding: 11px;
+    color: var(--g-kit-black-60, #58585b);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+
+    &:has(input:checked) {
+      color: var(--g-kit-black-80, #252528);
+    }
+  }
+}
+
+.pembinaan-gadai-rate-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pembinaan-gadai-rate-input {
+  width: 270px;
+  max-width: 100%;
+
+  :deep(.input-group) {
+    height: 48px;
+    border: 1px solid var(--g-kit-black-40, #bbbdc0);
+    border-radius: 6px;
+    background-color: var(--g-kit-black-20, #eeeeef);
+  }
+
+  :deep(.form-control) {
+    min-width: 0;
+    height: 46px;
+    border: 0;
+    border-radius: 6px 0 0 6px;
+    background-color: var(--g-kit-black-20, #eeeeef);
+    color: var(--g-kit-black-60, #58585b);
+    font-size: var(--g-kit-font-size-omicron, 16px);
+    line-height: var(--g-kit-line-height-omicron, 24px);
+    box-shadow: none;
+  }
+
+  :deep(.input-group:has(input:not(:disabled))) {
+    border-color: var(--g-kit-black-20, #eeeeef);
+    background-color: var(--g-kit-white, #ffffff);
+
+    .form-control {
+      background-color: var(--g-kit-white, #ffffff);
+      color: var(--g-kit-black-80, #252528);
+    }
+  }
+}
+
+.pembinaan-gadai-rate-suffix {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 46px;
+  border-left: 1px solid var(--g-kit-black-40, #bbbdc0);
+  color: var(--g-kit-black-60, #58585b);
+  font-size: var(--g-kit-font-size-omicron, 16px);
+  line-height: var(--g-kit-line-height-omicron, 24px);
+}
+
+.pembinaan-gadai-rate-period {
+  color: var(--g-kit-black-80, #252528);
+  font-size: var(--g-kit-font-size-omicron, 16px);
+  font-weight: var(--g-kit-font-weight-normal, 600);
+  line-height: var(--g-kit-line-height-omicron, 24px);
+  white-space: nowrap;
+}
+
+.pembinaan-gadai-facility-divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--g-kit-black-20, #eeeeef);
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  .pembinaan-gadai-facility-section {
+    gap: 20px;
+  }
+
+  .pembinaan-gadai-loan-summary,
+  .pembinaan-gadai-detail-grid,
+  .pembinaan-gadai-loan-input-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .pembinaan-gadai-info-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    font-size: var(--g-kit-font-size-sigma, 14px);
+    line-height: var(--g-kit-line-height-sigma, 20px);
+  }
+
+  .pembinaan-gadai-loan-input-row {
+    gap: 16px;
+  }
+
+  :deep(.pembinaan-gadai-loan-input .input-group-text) {
+    min-width: 92px;
+    font-size: 16px;
+  }
+
+  :deep(.pembinaan-gadai-loan-input .form-control) {
+    font-size: 16px;
+  }
+
+  .pembinaan-gadai-rate-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .pembinaan-gadai-rate-input {
+    width: min(270px, 100%);
+  }
+}
+
+@media (max-width: 575px) {
+  .pembinaan-gadai-loan-field > label {
+    font-size: var(--g-kit-font-size-omega, 12px);
+    line-height: var(--g-kit-line-height-omega, 18px);
+  }
+
+  .pembinaan-gadai-loan-input-row {
+    grid-template-columns: minmax(0, 2.65fr) minmax(0, 1fr);
+  }
+
+  .pembinaan-gadai-calculate-button {
+    height: 48px;
+    border-radius: 6px;
+    font-size: var(--g-kit-font-size-omicron, 16px);
+  }
+
+  :deep(.pembinaan-gadai-loan-input .custom-input-group-icon) {
+    height: 48px;
+    border-radius: 6px;
+  }
+
+  :deep(.pembinaan-gadai-loan-input .input-group-text) {
+    height: 46px;
+    font-size: var(--g-kit-font-size-omicron, 16px);
+  }
+
+  :deep(.pembinaan-gadai-loan-input .form-control) {
+    height: 46px;
+    font-size: var(--g-kit-font-size-omega, 12px);
+  }
+}
+</style>

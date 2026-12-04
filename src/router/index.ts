@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { isAdminAuthenticated } from '@/services/authService'
+import { getPrototypeRoleFromSession, isAdminAuthenticated } from '@/services/authService'
 import { routes } from './routes'
 import { authRedirect } from './authGuard'
 
@@ -8,6 +8,11 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to) => authRedirect(to, isAdminAuthenticated()))
+router.beforeEach((to) => {
+  if (to.meta.requiresAuth && !getPrototypeRoleFromSession()) {
+    return { name: 'admin-login', query: { redirect: to.fullPath, roleSelection: 'true' } }
+  }
+  return authRedirect(to, isAdminAuthenticated())
+})
 
 export default router

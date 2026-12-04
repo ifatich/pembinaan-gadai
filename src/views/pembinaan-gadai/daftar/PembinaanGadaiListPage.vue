@@ -2,83 +2,169 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GButton, GDropdown, GInputText, GModalBottomSheet, GTablePagination } from '@/components'
+import SubmissionSuccessIllustration from '@/components/shared/illustration/SubmissionSuccessIllustration.vue'
 import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShell.vue'
+import DelegationDialog from '../delegasi/DelegationDialog.vue'
 import RowsPerPage from '../shared/components/RowsPerPage.vue'
 import CoachingStatus from '../shared/components/CoachingStatus.vue'
-import DelegationDialog from '../delegasi/DelegationDialog.vue'
-import { surveySelectionMode } from '../survey/surveySelection'
 import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor, type PembinaanCase } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
+import { surveySelectionMode } from '../survey/surveySelection'
+import { delegationDate, readDelegation } from '../delegasi/delegationStorage'
+import { readApprovalDecisions, saveApprovalDecisions } from '../persetujuan/approvalStorage'
 import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
 import '../shared/styles/table-scroll.css'
 
 const route = useRoute()
 const router = useRouter()
-const showDelegation = ref(false)
-const showBulkSurveyConfirmation = ref(false)
-const { roleLevel, profileRole, withRole, isPusat, canBulk, canSendDelegation } = usePembinaanRole()
+const isDelegation = computed(() => route.name === 'delegasi-pembinaan-gadai')
+const isHistory = computed(() => route.name === 'riwayat-pembinaan-gadai')
+const isApproval = computed(() => route.name === 'persetujuan-pembinaan-gadai')
+const pageTitle = computed(() => isHistory.value ? 'Riwayat Pembinaan Gadai' : isApproval.value ? 'Persetujuan Pembinaan Gadai' : isDelegation.value ? 'Daftar Delegasi Pembinaan Gadai' : 'Daftar Pembinaan Gadai')
+const approvalDecisions = ref(readApprovalDecisions(localStorage))
+const approvalAction = ref<'setuju' | 'tolak'>('setuju')
+const approvalConfirm = ref(false)
+const approvalSuccess = ref(false)
+const approvalError = ref('')
+const approvalNotes = ['Nasabah ingin melakukan perpanjangan gadai', 'Nasabah ingin mengajukan top up', 'Nasabah ingin mengajukan cicilan', 'Nasabah ingin melunasi pinjaman (tebus gadai)', 'Nasabah ingin tebus sebagian', 'Nasabah tidak bisa dihubungi / tidak ada di tempat']
+function approvalNote(row: PembinaanCase) {
+  try { const survey = JSON.parse(localStorage.getItem(`pembinaan-survey:${row.id}`) || 'null'); return survey?.outcome || approvalNotes[(Number(row.id.slice(-6)) - 1) % approvalNotes.length] } catch { return approvalNotes[(Number(row.id.slice(-6)) - 1) % approvalNotes.length] }
+}
+function saveApproval() {
+  try {
+    approvalDecisions.value = saveApprovalDecisions(localStorage, selectedIds.value, approvalAction.value)
+    selectedIds.value = []
+    activePage.value = 1
+    approvalConfirm.value = false
+    approvalError.value = ''
+    approvalSuccess.value = true
+  } catch { approvalError.value = 'Data belum dapat disimpan. Silakan coba lagi.' }
+}
+const { roleLevel, profileRole, userRole, withRole, isPusat, canBulk: roleCanBulk, canSendDelegation, canSurveyDelegation } = usePembinaanRole()
+const canBulk = computed(() => roleCanBulk.value && (!isDelegation.value || canSurveyDelegation.value))
+const showRowActions = computed(() => !isDelegation.value || canSurveyDelegation.value)
 const rowsPerPage = ref(10)
 const activePage = ref(1)
 const cifSearch = ref('')
 const wilayah = ref(isPusat.value ? '' : 'jakarta-1')
 const area = ref(roleLevel.value >= 1 ? 'senen' : 'all')
 const cabang = ref(roleLevel.value >= 2 ? 'pasar-senen' : 'all')
-const outlet = ref(roleLevel.value >= 3 ? 'atrium' : 'all')
+const outletLocked = computed(() => roleLevel.value >= 3 && !isDelegation.value && !(isHistory.value && userRole.value.toLowerCase() === 'penaksir'))
+const outlet = ref(outletLocked.value ? 'atrium' : 'all')
 const jenisKredit = ref('all')
 const rekomendasi = ref('all')
+const status = ref('all')
+const statusOptions = [{ label: 'Semua', value: 'all' }, { label: 'Sudah Dibina', value: 'Sudah Dibina' }]
 const selectedIds = ref<string[]>([])
-const appliedFilters = ref({ cif: '', recommendation: 'all', credit: 'all', outlet: outlet.value })
+const showDelegation = ref(false)
+const showBulkSurveyConfirmation = ref(false)
+const appliedFilters = ref({ cif: '', recommendation: 'all', credit: 'all', status: 'all', outlet: outlet.value })
 const sortAscending = ref(true)
+const historySortApplied = ref(false)
 const lastUpdated = ref('10/08/2026, 10.00 AM')
+const delegationFor = (id: string) => readDelegation(localStorage, id)
+
 const allOption = [{ label: 'Semua', value: 'all' }]
 const locations = [{ label: 'Jakarta 1', value: 'jakarta-1' }]
 const areas = [...allOption, { label: 'Senen', value: 'senen' }]
 const branches = [...allOption, { label: 'CP Pasar Senen', value: 'pasar-senen' }]
 const outlets = [...allOption, { label: 'UPC Atrium Senen', value: 'atrium' }]
-const creditKinds = [...allOption, ...['Jatuh Tempo dalam 14 Hari', 'Sudah Jatuh Tempo dan Belum Cut Off', 'Sudah Cut Off'].map(label => ({ label, value: label }))]
-const recommendationOptions = [...allOption, ...Array.from(new Set(pembinaanCases.map(row => row.recommendation))).map(label => ({ label, value: label }))]
+const creditKinds = [
+  ...allOption,
+  { label: 'Jatuh Tempo dalam 14 Hari', value: 'Jatuh Tempo dalam 14 Hari' },
+  { label: 'Sudah Jatuh Tempo dan Belum Cut Off', value: 'Sudah Jatuh Tempo dan Belum Cut Off' },
+  { label: 'Sudah Cut Off', value: 'Sudah Cut Off' },
+]
+const recommendationOptions = [
+  ...allOption,
+  ...Array.from(new Set(pembinaanCases.map((row) => row.recommendation))).map((label) => ({ label, value: label })),
+]
+
 const normalizeCif = (value: string) => value.replace(/\s+/g, '').toLowerCase()
-const filteredRows = computed(() => pembinaanCases.filter(row =>
-  normalizeCif(row.cif).includes(normalizeCif(appliedFilters.value.cif)) &&
-  (appliedFilters.value.recommendation === 'all' || row.recommendation === appliedFilters.value.recommendation) &&
-  (appliedFilters.value.credit === 'all' || creditTypeFor(row) === appliedFilters.value.credit) &&
-  (appliedFilters.value.outlet === 'all' || row.outlet === appliedFilters.value.outlet)))
+const filteredRows = computed(() => pembinaanCases.filter((row) => {
+  const matchesCif = normalizeCif(row.cif).includes(normalizeCif(appliedFilters.value.cif))
+  const matchesRecommendation = appliedFilters.value.recommendation === 'all' || row.recommendation === appliedFilters.value.recommendation
+  return (!isHistory.value || row.coachingStatus === 'Sudah Dibina') && (!isDelegation.value || delegationFor(row.id) !== null) && (!isApproval.value || !approvalDecisions.value[row.id]) && matchesCif && matchesRecommendation && (appliedFilters.value.status === 'all' || row.coachingStatus === appliedFilters.value.status) && (appliedFilters.value.credit === 'all' || creditTypeFor(row) === appliedFilters.value.credit) && (appliedFilters.value.outlet === 'all' || row.outlet === appliedFilters.value.outlet)
+}))
 const pageRows = computed(() => {
   const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, Mei: 4, Jun: 5, Jul: 6, Agu: 7, Sep: 8, Okt: 9, Nov: 10, Des: 11 }
   const timestamp = (value: string) => { const [day, month, year] = value.split(' '); return Date.UTC(Number(year), months[month ?? ''] ?? 0, Number(day)) }
-  return [...filteredRows.value].sort((a, b) => (timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1)).slice((activePage.value - 1) * rowsPerPage.value, activePage.value * rowsPerPage.value)
+  const rows = [...filteredRows.value]
+  if (!isHistory.value || historySortApplied.value) rows.sort((a, b) => (isHistory.value ? a.totalExposure - b.totalExposure : timestamp(a.dueDate) - timestamp(b.dueDate)) * (sortAscending.value ? 1 : -1))
+  return rows.slice((activePage.value - 1) * rowsPerPage.value, activePage.value * rowsPerPage.value)
 })
+const allVisibleSelected = computed(() => pageRows.value.length > 0 && pageRows.value.every((row) => selectedIds.value.includes(row.id)))
+const selectedCases = computed(() => pembinaanCases.filter((row) => selectedIds.value.includes(row.id)))
 const selectionMode = computed(() => surveySelectionMode(selectedIds.value))
-const selectedCases = computed(() => pembinaanCases.filter(row => selectedIds.value.includes(row.id)))
-const allVisibleSelected = computed(() => pageRows.value.length > 0 && pageRows.value.every(row => selectedIds.value.includes(row.id)))
+
 watch(rowsPerPage, () => { activePage.value = 1 })
-function applyFilters() { appliedFilters.value = { cif: cifSearch.value, recommendation: rekomendasi.value, credit: jenisKredit.value, outlet: outlet.value }; activePage.value = 1 }
-function resetFilters() { wilayah.value = isPusat.value ? '' : 'jakarta-1'; area.value = roleLevel.value >= 1 ? 'senen' : 'all'; cabang.value = roleLevel.value >= 2 ? 'pasar-senen' : 'all'; outlet.value = roleLevel.value >= 3 ? 'atrium' : 'all'; jenisKredit.value = 'all'; rekomendasi.value = 'all'; cifSearch.value = ''; applyFilters() }
-function refreshList() { const now = new Date(); lastUpdated.value = `${now.toLocaleDateString('en-GB')}, ${now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(':', '.')}` }
-function onVisibleCheckboxChange(event: Event) { const visible = pageRows.value.map(row => row.id); selectedIds.value = (event.currentTarget as HTMLInputElement).checked ? [...new Set([...selectedIds.value, ...visible])] : selectedIds.value.filter(id => !visible.includes(id)) }
-function openDetail(row: PembinaanCase) { void router.push({ path: `/pembinaan-gadai/detail/${row.id}`, query: route.query }) }
+
+function applyFilters() {
+  appliedFilters.value = { cif: cifSearch.value, recommendation: rekomendasi.value, credit: jenisKredit.value, status: status.value, outlet: outlet.value }
+  activePage.value = 1
+}
+
+function refreshList() {
+  const now = new Date()
+  const date = now.toLocaleDateString('en-GB')
+  const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).replace(':', '.')
+  lastUpdated.value = `${date}, ${time}`
+}
+
+function onVisibleCheckboxChange(event: Event) {
+  if (!(event.currentTarget as HTMLInputElement).checked) {
+    const visible = new Set(pageRows.value.map((row) => row.id))
+    selectedIds.value = selectedIds.value.filter((id) => !visible.has(id))
+  } else {
+    selectedIds.value = [...new Set([...selectedIds.value, ...pageRows.value.map((row) => row.id)])]
+  }
+}
+
+function resetFilters() {
+  wilayah.value = isPusat.value ? '' : 'jakarta-1'
+  area.value = roleLevel.value >= 1 ? 'senen' : 'all'
+  cabang.value = roleLevel.value >= 2 ? 'pasar-senen' : 'all'
+  outlet.value = outletLocked.value ? 'atrium' : 'all'
+  jenisKredit.value = 'all'
+  rekomendasi.value = 'all'
+  status.value = 'all'
+  cifSearch.value = ''
+  applyFilters()
+}
+
+function openDetail(row: PembinaanCase) {
+  void router.push({ path: isHistory.value ? `/riwayat-pembinaan-gadai/detail/${row.id}` : isApproval.value ? `/persetujuan-pembinaan-gadai/detail/${row.id}` : `/pembinaan-gadai/detail/${row.id}`, query: { ...route.query, ...(isDelegation.value ? { source: 'delegasi' } : {}) } })
+}
+
 function openSurvey(row: PembinaanCase) {
   if (selectionMode.value === 'bulk') return
   const query = { ...route.query }
   delete query.bulk
   delete query.caseId
+  if (isDelegation.value) query.source = 'delegasi'
   void router.push({ path: `/pembinaan-gadai/survey/${row.id}`, query })
 }
+
 function startSelectedSurvey() {
-  if (selectionMode.value === 'single' && selectedCases.value[0]) openSurvey(selectedCases.value[0])
-  else if (selectionMode.value === 'bulk') showBulkSurveyConfirmation.value = true
+  if (selectionMode.value === 'single') {
+    const target = selectedCases.value[0]
+    if (target) openSurvey(target)
+  } else if (selectionMode.value === 'bulk') {
+    showBulkSurveyConfirmation.value = true
+  }
 }
+
 function openBulkSurvey() {
   if (selectionMode.value !== 'bulk') return
   showBulkSurveyConfirmation.value = false
-  void router.push({ path: '/pembinaan-gadai/survey', query: { ...route.query, bulk: '1', caseId: selectedIds.value } })
+  void router.push({ path: '/pembinaan-gadai/survey', query: { ...route.query, ...(isDelegation.value ? { source: 'delegasi' } : {}), bulk: '1', caseId: selectedIds.value } })
 }
 </script>
 
 <template>
   <SprintModuleShell
-    title="Daftar Pembinaan Gadai"
-    :breadcrumbs="[{ label: 'Beranda', to: withRole('/beranda') }, { label: 'Pembinaan Kredit' }, 'Daftar Pembinaan Gadai']"
+    :title="pageTitle"
+    :breadcrumbs="[{ label: 'Beranda', to: withRole('/beranda') }, { label: isHistory ? 'Pembinaan Gadai' : 'Pembinaan Kredit' }, pageTitle]"
     :back-to="withRole('/beranda')"
     :home-to="withRole('/beranda')"
     :profile-role="profileRole"
@@ -86,7 +172,7 @@ function openBulkSurvey() {
     entry-navbar
     search-placeholder="Cari (contoh: Pengajuan Mikro)"
   >
-    <section class="pg-list-card" aria-label="Daftar Pembinaan Gadai">
+    <section class="pg-list-card" :aria-label="pageTitle">
       <div class="pg-list-card__updated">
         <span>Last updated on {{ lastUpdated }}</span>
         <button type="button" aria-label="Perbarui daftar" @click="refreshList">
@@ -109,16 +195,17 @@ function openBulkSurvey() {
         </label>
         <label class="pg-filter-field">
           <span>Outlet</span>
-          <GDropdown v-model="outlet" :items="outlets" item-value="value" item-text="label" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': roleLevel >= 3 }" :disabled="roleLevel >= 3" />
+          <GDropdown v-model="outlet" :items="outlets" item-value="value" item-text="label" class="pg-kit-dropdown" :class="{ 'pg-filter-field--disabled': outletLocked }" :disabled="outletLocked" />
         </label>
-        <label class="pg-filter-field">
+        <label v-if="!isHistory" class="pg-filter-field">
           <span>Jenis Kredit</span>
           <GDropdown v-model="jenisKredit" :items="creditKinds" item-value="value" item-text="label" class="pg-kit-dropdown" />
         </label>
-        <label class="pg-filter-field">
+        <label v-if="!isHistory" class="pg-filter-field">
           <span>Rekomendasi Pembinaan</span>
           <GDropdown v-model="rekomendasi" :items="recommendationOptions" item-value="value" item-text="label" class="pg-kit-dropdown" />
         </label>
+        <label v-if="isHistory" class="pg-filter-field"><span>Status Pembinaan</span><GDropdown v-model="status" :items="statusOptions" item-value="value" item-text="label" class="pg-kit-dropdown" /></label>
         <label class="pg-filter-field pg-filter-field--cif">
           <span>Cari CIF</span>
           <GInputText v-model="cifSearch" placeholder="Masukkan CIF" />
@@ -128,15 +215,26 @@ function openBulkSurvey() {
       <div class="pg-table-toolbar">
         <RowsPerPage v-model="rowsPerPage" label="Jumlah baris per halaman" />
         <div class="pg-filter-actions">
-          <GButton label="Reset Filter" :type="isPusat ? 'secondary' : 'neutral'" size="sm" @click="resetFilters" />
-          <GButton label="Cari" :type="isPusat ? 'primary' : 'secondary'" size="sm" @click="applyFilters" />
+          <GButton label="Reset Filter" :type="isPusat && !isApproval && !isHistory ? 'secondary' : 'neutral'" :size="isApproval || isHistory ? 'md' : 'sm'" @click="resetFilters" />
+          <GButton label="Cari" :type="isPusat && !isApproval && !isHistory ? 'primary' : 'secondary'" :size="isApproval || isHistory ? 'md' : 'sm'" @click="applyFilters" />
         </div>
       </div>
 
-      <div class="pg-table-scroll pg-horizontal-scroll" role="region" aria-label="Tabel daftar pembinaan gadai" tabindex="0">
-        <table class="pg-table pg-list-table" :class="{ 'pg-list-table--selectable': canBulk }">
+      <div class="pg-table-scroll pg-horizontal-scroll" role="region" :aria-label="isHistory ? 'Tabel riwayat pembinaan gadai' : isApproval ? 'Tabel persetujuan pembinaan gadai' : isDelegation ? 'Tabel delegasi pembinaan gadai' : 'Tabel daftar pembinaan gadai'" tabindex="0">
+        <table v-if="isApproval" class="pg-table pg-approval-table">
+          <colgroup><col style="width:80px"><col style="width:67px"><col style="width:217px"><col style="width:217px"><col style="width:400px"><col style="width:160px"><col style="width:255px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:210px"><col style="width:120px"></colgroup>
+          <thead><tr><th class="pg-table__select"><input type="checkbox" :checked="allVisibleSelected" aria-label="Pilih semua baris" @change="onVisibleCheckboxChange"></th><th>No</th><th>Tanggal Pembinaan</th><th>Petugas Pembinaan</th><th>Catatan Pembinaan</th><th>CIF</th><th>Nama Nasabah</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th>Jumlah Uang Pinjaman</th><th>Jumlah Uang Pinjaman Sudah Dibina</th><th>Tanggal Pembinaan Terakhir</th><th class="pg-table__actions">Aksi</th></tr></thead>
+          <tbody><tr v-for="(row,index) in pageRows" :key="row.id"><td class="pg-table__select"><input v-model="selectedIds" type="checkbox" :value="row.id" :aria-label="`Pilih ${row.name}`"></td><td>{{ (activePage - 1) * rowsPerPage + index + 1 }}</td><td>16 Jul 2026</td><td>Thoriq Sadad / P12345</td><td>{{ approvalNote(row) }}</td><td>{{ row.cif }}</td><td>{{ row.name }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : 'CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ row.lastCoachingDate }}</td><td class="pg-table__actions"><GButton label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" /></td></tr>
+          <tr v-if="pageRows.length === 0"><td colspan="13" class="pg-table__empty">Data tidak ditemukan.</td></tr></tbody>
+        </table>
+        <table v-else-if="isHistory" class="pg-table pg-history-table">
+          <colgroup><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:150px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:210px"><col style="width:120px"></colgroup>
+          <thead><tr><th>No</th><th>CIF</th><th>Nama Nasabah</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = historySortApplied ? !sortAscending : true; historySortApplied = true; activePage = 1">Total Uang Pinjaman <span aria-hidden="true">↕</span></button></th><th>Status Pembinaan</th><th>Tanggal Pembinaan Terakhir</th><th class="pg-table__actions">Aksi</th></tr></thead>
+          <tbody><tr v-for="(row, index) in pageRows" :key="row.id"><td>{{ (activePage - 1) * rowsPerPage + index + 1 }}</td><td>{{ row.cif }}</td><td>{{ row.name }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ row.lastCoachingDate }}</td><td class="pg-table__actions"><GButton label="Lihat Detail" type="secondary" size="sm" @click="openDetail(row)" /></td></tr><tr v-if="pageRows.length === 0"><td colspan="9" class="pg-table__empty"><span class="pg-table__empty-message">Tidak ada data yang ditampilkan.</span></td></tr></tbody>
+        </table>
+        <table v-else class="pg-table pg-list-table" :class="{ 'pg-list-table--delegation': isDelegation, 'pg-list-table--selectable': canBulk, 'pg-list-table--without-actions': !showRowActions }">
           <colgroup>
-            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col style="width:240px"><col style="width:200px"><col style="width:210px"><col style="width:220px">
+            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col v-if="!isDelegation" style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col v-if="!isDelegation" style="width:240px"><col v-if="isDelegation" style="width:200px"><col style="width:200px"><col style="width:210px"><col v-if="showRowActions" :style="{ width: isDelegation ? '120px' : '220px' }">
           </colgroup>
           <thead>
             <tr>
@@ -146,8 +244,8 @@ function openBulkSurvey() {
               <th class="pg-table__due" :aria-sort="sortAscending ? 'ascending' : 'descending'"><button class="pg-sort" type="button" @click="sortAscending = !sortAscending">Tanggal Jatuh Tempo Terdekat <span aria-hidden="true">↕</span></button></th>
               <th class="pg-table__recommendation">Rekomendasi Pembinaan</th>
               <th class="pg-table__name">Nama Nasabah</th>
-              <th>No. Handphone</th><th>Jumlah Nomor Kredit</th><th>Outlet</th><th>Total Uang Pinjaman</th><th>Total Taksiran</th><th>Potensi Minta Tambah</th><th>Jenis Kredit</th><th>Status Pembinaan</th><th>Tanggal Pembinaan Terakhir</th>
-              <th class="pg-table__actions">Aksi</th>
+              <th>No. Handphone</th><th v-if="!isDelegation">Jumlah Nomor Kredit</th><th>Outlet</th><th>Total Uang Pinjaman</th><th>Total Taksiran</th><th>Potensi Minta Tambah</th><th v-if="!isDelegation">Jenis Kredit</th><th v-if="isDelegation">Pemberi Disposisi</th><th>Status Pembinaan</th><th>{{ isDelegation ? 'Tanggal Delegasi Pembinaan' : 'Tanggal Pembinaan Terakhir' }}</th>
+              <th v-if="showRowActions" class="pg-table__actions">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -158,40 +256,62 @@ function openBulkSurvey() {
               <td class="pg-table__due">{{ row.dueDate }}</td>
               <td class="pg-table__recommendation">{{ row.recommendation }}</td>
               <td class="pg-table__name">{{ row.name }}</td>
-              <td>{{ row.phone }}</td><td>{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td>{{ creditTypeFor(row) }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ row.lastCoachingDate }}</td>
-              <td class="pg-table__actions">
+              <td>{{ row.phone }}</td><td v-if="!isDelegation">{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td v-if="!isDelegation">{{ creditTypeFor(row) }}</td><td v-if="isDelegation">{{ delegationFor(row.id)?.sender || '-' }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ isDelegation ? delegationDate(delegationFor(row.id)?.date || '') : row.lastCoachingDate }}</td>
+              <td v-if="showRowActions" class="pg-table__actions">
                 <div class="pg-table__action-buttons">
-                  <GButton label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
+                  <GButton v-if="!isDelegation" label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
                   <GButton label="Proses Survey" type="secondary" size="sm" :disabled="selectionMode === 'bulk'" @click="openSurvey(row)" />
                 </div>
               </td>
             </tr>
-            <tr v-if="pageRows.length === 0"><td :colspan="canBulk ? 16 : 15" class="pg-table__empty"><span class="pg-table__empty-message">Data tidak ditemukan.</span></td></tr>
+            <tr v-if="pageRows.length === 0"><td :colspan="(canBulk ? 16 : 15) - (isDelegation ? 2 : 0) - (showRowActions ? 0 : 1)" class="pg-table__empty"><span class="pg-table__empty-message">{{ isDelegation ? 'Tidak ada data yang ditampilkan.' : 'Data tidak ditemukan.' }}</span></td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="pg-table-footer">
         <div class="pg-table-footer__summary">
-          <strong v-if="canBulk">{{ selectedIds.length }} Daftar Pembinaan Dipilih</strong>
+          <strong v-if="!isHistory && (canBulk || isApproval)">{{ selectedIds.length }} Daftar Pembinaan Dipilih</strong>
+          <span v-if="!isHistory && !isApproval && selectionMode === 'bulk'">Gunakan tombol Proses Survey di bawah untuk memproses nasabah terpilih bersama.</span>
           <span>Menampilkan {{ filteredRows.length ? (activePage - 1) * rowsPerPage + 1 : 0 }} sampai {{ Math.min(activePage * rowsPerPage, filteredRows.length) }} dari {{ filteredRows.length }} baris</span>
         </div>
         <GTablePagination v-model="activePage" :total-rows="filteredRows.length" :per-page="rowsPerPage" />
       </div>
     </section>
 
-    <template v-if="canBulk" #actions>
-      <GButton v-if="canSendDelegation" label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
+    <template v-if="isApproval" #actions>
+      <GButton label="Tolak" type="secondary" size="md" :disabled="selectedIds.length === 0" @click="approvalAction = 'tolak'; approvalConfirm = true" />
+      <GButton label="Setujui" type="primary" size="md" :disabled="selectedIds.length === 0" @click="approvalAction = 'setuju'; approvalConfirm = true" />
+    </template>
+    <template v-else-if="!isHistory && canBulk" #actions>
+      <GButton v-if="!isDelegation && canSendDelegation" label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
       <GButton label="Proses Survey" type="primary" size="md" :disabled="selectedIds.length === 0" @click="startSelectedSurvey" />
     </template>
+    <GModalBottomSheet v-model="approvalConfirm" title="Konfirmasi" size="sm" class="pg-bulk-confirmation">
+      <template #body><p>Apakah Anda yakin akan melakukan {{ approvalAction === 'setuju' ? 'persetujuan' : 'penolakan' }} pada daftar pembinaan terpilih?</p><p v-if="approvalError" role="alert">{{ approvalError }}</p></template>
+      <template #footer><div class="pg-confirm-actions"><GButton label="Batalkan" type="neutral" size="md" @click="approvalConfirm = false" /><GButton label="Ya, Lanjutkan" type="primary" size="md" @click="saveApproval" /></div></template>
+    </GModalBottomSheet>
+    <GModalBottomSheet v-model="approvalSuccess" size="sm" hide-divider class="pg-approval-success">
+      <template #body><div class="pg-approval-success-art"><SubmissionSuccessIllustration /></div><h2 class="pg-approval-success-title">{{ approvalAction === 'setuju' ? 'Berhasil Disetujui' : 'Berhasil Ditolak' }}</h2><p class="pg-approval-success-copy">{{ approvalAction === 'setuju' ? 'Data pembinaan terpilih berhasil disetujui.' : 'Data pembinaan terpilih berhasil ditolak dan harus dilakukan pembinaan kembali.' }}</p></template>
+      <template #footer><GButton label="Mengerti" type="primary" size="md" class="w-100" @click="approvalSuccess = false" /></template>
+    </GModalBottomSheet>
     <DelegationDialog v-model="showDelegation" :case-ids="selectedIds" @saved="selectedIds = []" />
     <GModalBottomSheet v-model="showBulkSurveyConfirmation" title="Konfirmasi Proses Survey" size="sm" class="pg-bulk-confirmation">
-      <template #body><div class="pg-bulk-confirmation__copy"><p>Data yang dipilih akan diproses secara bersamaan. Pastikan aktivitas pembinaan, kondisi agunan, dan catatan pembinaan <strong>memiliki kondisi yang sama.</strong></p><p>Apakah Anda yakin ingin melanjutkan?</p></div></template>
-      <template #footer><div class="pg-confirm-actions"><GButton label="Cek Kembali" type="neutral" size="md" @click="showBulkSurveyConfirmation = false" /><GButton label="Ya, Proses Survey" type="primary" size="md" @click="openBulkSurvey" /></div></template>
+      <template #body>
+        <div class="pg-bulk-confirmation__copy">
+          <p>Data yang dipilih akan diproses secara bersamaan. Pastikan aktivitas pembinaan, kondisi agunan, dan catatan pembinaan <strong>memiliki kondisi yang sama.</strong></p>
+          <p>Apakah Anda yakin ingin melanjutkan?</p>
+        </div>
+      </template>
+      <template #footer>
+        <div class="pg-confirm-actions">
+          <GButton label="Cek Kembali" type="neutral" size="md" @click="showBulkSurveyConfirmation = false" />
+          <GButton label="Ya, Proses Survey" type="primary" size="md" @click="openBulkSurvey" />
+        </div>
+      </template>
     </GModalBottomSheet>
   </SprintModuleShell>
 </template>
-
 
 <style scoped lang="scss">
 .pg-history-table .pg-table__actions :deep(.btn:first-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
@@ -230,9 +350,10 @@ function openBulkSurvey() {
 .pg-approval-table { width:2526px; }
 .pg-history-table { width:1507px; }
 .pg-list-table { width:3002px; }
-.pg-list-table--delegation { width:2762px; }
+.pg-list-table--delegation { width:2662px; }
+.pg-list-table--delegation.pg-list-table--without-actions { width:2542px; }
 .pg-list-table--selectable { width:3082px; }
-.pg-list-table--delegation.pg-list-table--selectable { width:2842px; }
+.pg-list-table--delegation.pg-list-table--selectable { width:2742px; }
 .pg-table th { min-width:160px; height:76px; padding:12px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-white, #fff); font-size:14px; font-weight:800; line-height:18px; text-align:left; }
 .pg-table td { height:68px; padding:8px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-white, #fff); font-weight:600; line-height:20px; }
 .pg-table tr:nth-child(even) td { background:var(--g-kit-black-10, #f8f8f8); }
@@ -262,7 +383,8 @@ function openBulkSurvey() {
 .pg-table__action-buttons { display:flex; align-items:center; gap:8px; }
 .pg-table__actions :deep(.btn) { width:fit-content; min-height:26px; padding:2px 8px; border-radius:4px; font-size:12px; line-height:18px; }
 .pg-table__actions :deep(.btn:first-child) { border-color:#ced0d2; color:var(--g-kit-black-60, #58585b); }
-.pg-table__action-buttons :deep(.btn:last-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-table__action-buttons :deep(.btn-secondary:last-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-list-table--delegation th.pg-table__actions,.pg-list-table--delegation td.pg-table__actions,
 .pg-approval-table th.pg-table__actions,.pg-approval-table td.pg-table__actions,
 .pg-history-table th.pg-table__actions,.pg-history-table td.pg-table__actions { min-width:120px; width:120px; }
 .pg-table__empty { height:100px !important; text-align:center; }

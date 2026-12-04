@@ -16,9 +16,14 @@ describe('role akun demo pembinaan gadai', () => {
     expect(config.isPusat).toBe(pusat)
   })
 
-  it.each([['Pinca', true], ['Penaksir', true], ['Pengelola Agunan', false]])('menentukan aksi delegasi daftar untuk %s', (role, allowed) => {
+  it.each([
+    ['Pinca', true, false],
+    ['Penaksir', true, true],
+    ['Pengelola Agunan', false, true],
+  ])('menerapkan aksi delegasi untuk %s', (role, send, receiveSurvey) => {
     const config = roleConfiguration(role)
-    expect(config.canSendDelegation).toBe(allowed)
+    expect(config.canSendDelegation).toBe(send)
+    expect(config.canSurveyDelegation).toBe(receiveSurvey)
     expect(config.canBulk).toBe(true)
   })
 
@@ -28,7 +33,7 @@ describe('role akun demo pembinaan gadai', () => {
     ['Pinca', ['register', 'approve', 'delegate', 'history']],
     ['Outlet', ['register', 'delegate', 'history']],
     ['Penaksir', ['register', 'delegate', 'history']],
-    ['Pengelola Agunan', ['register', 'history']],
+    ['Pengelola Agunan', ['register', 'delegate', 'history']],
     ['SPI', ['register']],
     ['RKA', ['register']],
   ])('menampilkan menu beranda untuk %s sesuai role', (role, expected) => {
