@@ -6,7 +6,7 @@ import goldPhoto from '@/assets/figma/pembinaan-riwayat/emas.png'
 import businessPhoto from '@/assets/figma/pembinaan-riwayat/usaha.png'
 
 const open = defineModel<boolean>({ default: false })
-const props = defineProps<{ officer: string; date: string; highExposure: boolean; inspection?: boolean; collateral?: Array<{ number: string; name: string }>; survey?: { activities?: string[]; appraisal?: string; condition?: string; outcome?: string; commitmentDate?: string; notes?: string; business?: Record<string, string>; photoSetKey?: string | null } | null }>()
+const props = defineProps<{ officer: string; date: string; highExposure: boolean; inspection?: boolean; collateral?: Array<{ number: string; name: string }>; inspectionResult?: { conformity: string; notes: string } | null; survey?: { activities?: string[]; appraisal?: string; condition?: string; outcome?: string; commitmentDate?: string; notes?: string; business?: Record<string, string>; photoSetKey?: string | null } | null }>()
 const savedPhotos = computed(() => {
   if (!props.survey?.photoSetKey) return []
   try { return Object.values(JSON.parse(localStorage.getItem(props.survey.photoSetKey) || '{}') as Record<string, string>) } catch { return [] }
@@ -42,7 +42,7 @@ const rows = computed(() => [
         <div class="pg-inspection-scroll pg-horizontal-scroll" role="region" aria-label="Tabel barang jaminan" tabindex="0">
           <table class="pg-inspection-table"><thead><tr><th>No</th><th>Nomor Kredit</th><th>Barang Jaminan</th></tr></thead><tbody><tr v-for="(item, index) in collateral" :key="index"><td>{{ index + 1 }}</td><td>{{ item.number }}</td><td>{{ item.name }}</td></tr></tbody></table>
         </div>
-        <dl class="pg-history-details pg-inspection-notes"><div class="pg-history-details__row"><dt>Kesesuaian Isi Barang Jaminan</dt><dd>: Sesuai</dd></div><div class="pg-history-details__row"><dt>Catatan Penting</dt><dd>: Pembinaan gadai sudah dilakukan</dd></div></dl>
+        <dl class="pg-history-details pg-inspection-notes"><div class="pg-history-details__row"><dt>Kesesuaian Isi Barang Jaminan</dt><dd>: {{ inspectionResult?.conformity || 'Sesuai' }}</dd></div><div class="pg-history-details__row"><dt>Catatan Penting</dt><dd>: {{ inspectionResult?.notes || 'Pembinaan gadai sudah dilakukan' }}</dd></div></dl>
       </template>
       <dl v-else class="pg-history-details">
         <div v-for="[label, value] in rows" :key="label" class="pg-history-details__row">

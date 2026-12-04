@@ -11,7 +11,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/persetujuan-pembinaan-gadai/detail/:caseId', name: 'persetujuan-pembinaan-gadai-detail', component: () => import('../views/pembinaan-gadai/detail/PembinaanGadaiDetailPage.vue') },
   { path: '/pembinaan-gadai', name: 'pembinaan-gadai', component: () => import('../views/pembinaan-gadai/daftar/PembinaanGadaiListPage.vue') },
   { path: '/pembinaan-gadai/detail/:caseId?', name: 'pembinaan-gadai-detail', component: () => import('../views/pembinaan-gadai/detail/PembinaanGadaiDetailPage.vue') },
-  { path: '/pembinaan-gadai/survey/:caseId?', name: 'pembinaan-gadai-survey', component: () => import('../views/pembinaan-gadai/survey/PembinaanGadaiSurveyPage.vue') },
+  { path: '/pembinaan-gadai/survey/:caseId?', name: 'pembinaan-gadai-survey', component: () => import('../views/pembinaan-gadai/survey/PembinaanGadaiSurveyEntry.vue') },
   {
     path: '/pembinaan-gadai/:view(pengajuan|beneficial-owner)',
     redirect: to => ({ name: 'pengajuan-gadai', params: { view: to.params.view }, query: to.query }),

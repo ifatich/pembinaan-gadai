@@ -10,6 +10,7 @@ import HistoryDetailDialog from './HistoryDetailDialog.vue'
 import RowsPerPage from '../shared/components/RowsPerPage.vue'
 import CoachingStatus from '../shared/components/CoachingStatus.vue'
 import { isHighExposure } from '../survey/highExposureSurvey'
+import { collateralNames, type InspectionRecord } from '../survey/collateralInspection'
 import '../shared/styles/table-scroll.css'
 
 const route = useRoute()
@@ -28,7 +29,10 @@ const isCustomerOpen = ref(true)
 const isPortfolioOpen = ref(true)
 const isHistoryOpen = ref(true)
 const historyDialogOpen = ref(false)
-const selectedHistory = ref({ officer: '', date: '', saved: false, inspection: false })
+const selectedHistory = ref({ officer: '', date: '', saved: false, inspection: false, savedInspection: false })
+const savedInspection = computed<InspectionRecord | null>(() => {
+  try { return JSON.parse(localStorage.getItem(`pembinaan-pemeriksaan:${caseId.value}`) || 'null') } catch { return null }
+})
 const savedSurvey = computed(() => {
   try { return JSON.parse(localStorage.getItem(`pembinaan-survey:${caseId.value}`) || 'null') } catch { return null }
 })
@@ -57,25 +61,12 @@ const portfolioCards = computed(() => [
   const loans = customerLoans.value.filter(loan => loan.creditType === type)
   return { title, amount: `${loans.length} Kredit`, value: formatRupiah(loans.reduce((total, loan) => total + loan.amount, 0)) }
 }))
-const loanExtras = [
-  ['Rp5.000.000', 'Cincin Emas 16 Karat 2.5 gram', 'Rp2.000.000'],
-  ['Rp8.000.000', 'Logam Mulia Antam 5 gram', 'Rp3.000.000'],
-  ['Rp10.000.000', 'Kamera Mirrorless Sony Alpha A7 III', 'Rp2.000.000'],
-  ['Rp15.000.000', 'Smartphone iPhone 15 Pro Max 256GB', 'Rp5.000.000'],
-  ['Rp20.000.000', 'Smartphone Samsung Galaxy S24 Ultra', 'Rp5.000.000'],
-  ['Rp30.000.000', 'Laptop Apple MacBook Pro 14-inch M3', 'Rp10.000.000'],
-  ['Rp50.000.000', 'Motor Honda Vario 160 ABS 2023', 'Rp20.000.000'],
-  ['Rp80.000.000', 'Logam Mulia Antam 50 gram', 'Rp30.000.000'],
-  ['Rp100.000.000', 'Mobil Toyota Yaris 1.5 S TRD 2021', 'Rp20.000.000'],
-  ['Rp200.000.000', 'Mobil Honda HR-V SE CVT 2022', 'Rp100.000.000'],
-].map((row, index) => [...row, ['Jatuh Tempo dalam 14 Hari', 'Sudah Jatuh Tempo dan Belum Cut Off', 'Sudah Cut Off'][index % 3]])
-
 function goToSurvey() {
   void router.push({ path: `/pembinaan-gadai/survey/${caseId.value}`, query: route.query })
 }
 
-function openHistory(officer: string, date: string, saved = false, inspection = false) {
-  selectedHistory.value = { officer, date, saved, inspection }
+function openHistory(officer: string, date: string, saved = false, inspection = false, savedInspection = false) {
+  selectedHistory.value = { officer, date, saved, inspection, savedInspection }
   historyDialogOpen.value = true
 }
 </script>
@@ -142,7 +133,7 @@ function openHistory(officer: string, date: string, saved = false, inspection = 
             <table class="pg-detail-table">
               <colgroup><col style="width:67px"><col style="width:200px"><col style="width:210px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:400px"><col style="width:217px"><col style="width:200px"><col style="width:200px"><col style="width:240px"></colgroup>
               <thead><tr><th>No</th><th>Nomor Kredit</th><th>Rekomendasi Pembinaan</th><th>Tanggal Jatuh Tempo</th><th>Kolektibilitas</th><th>Uang Pinjaman</th><th>Total Taksiran</th><th>Barang Jaminan</th><th>Potensi Minta Tambah</th><th>Tanggal Kredit</th><th>Tanggal Cut Off</th><th>Jenis Kredit</th></tr></thead>
-              <tbody><tr v-for="(row, index) in customerLoans" :key="row.number"><td>{{ index + 1 }}</td><td>{{ row.number }}</td><td>{{ row.recommendation }}</td><td>{{ row.dueDate }}</td><td>{{ row.collectibility }}</td><td>{{ formatRupiah(row.amount) }}</td><td>{{ formatRupiah(row.appraisal) }}</td><td>{{ loanExtras[index]?.[1] }}</td><td>{{ formatRupiah(row.potential) }}</td><td>20 Jan 2026</td><td>20 Sep 2026</td><td>{{ row.creditType }}</td></tr></tbody>
+              <tbody><tr v-for="(row, index) in customerLoans" :key="row.number"><td>{{ index + 1 }}</td><td>{{ row.number }}</td><td>{{ row.recommendation }}</td><td>{{ row.dueDate }}</td><td>{{ row.collectibility }}</td><td>{{ formatRupiah(row.amount) }}</td><td>{{ formatRupiah(row.appraisal) }}</td><td>{{ collateralNames[index] }}</td><td>{{ formatRupiah(row.potential) }}</td><td>20 Jan 2026</td><td>20 Sep 2026</td><td>{{ row.creditType }}</td></tr></tbody>
             </table>
           </div>
           <div class="pg-detail-pagination"><span>Menampilkan 1 sampai {{ customerLoans.length }} dari {{ customerLoans.length }} baris</span><GTablePagination v-model="currentPage" :total-rows="customerLoans.length" :per-page="10" /></div>
@@ -151,6 +142,7 @@ function openHistory(officer: string, date: string, saved = false, inspection = 
 
       <ModuleSectionCard v-model="isHistoryOpen" title="Riwayat Pembinaan" class="pg-detail-section">
         <div class="pg-history-list">
+          <article v-if="savedInspection"><span class="pg-history-index">{{ savedSurvey ? 4 : 3 }}</span><div><strong>{{ savedInspection.officer }}</strong><small>{{ new Date(savedInspection.savedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) }}</small></div><GButton label="Lihat Detail" type="tertiary" size="md" @click="openHistory(savedInspection.officer, new Date(savedInspection.savedAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), false, true, true)" /></article>
           <article v-if="savedSurvey"><span class="pg-history-index">3</span><div><strong>Thoriq Sadad / P12345</strong><small>Survey tersimpan</small></div><GButton label="Lihat Detail" type="tertiary" size="md" @click="openHistory('Thoriq Sadad / P12345', 'Survey tersimpan', true)" /></article>
           <article><span class="pg-history-index">2</span><div><strong>Aisyah Dhelistya (P12345)</strong><small>12 Juli 2026</small></div><GButton label="Lihat Detail" type="tertiary" size="md" @click="openHistory('Aisyah Dhelistya (P12345)', '12 Juli 2026')" /></article>
           <article><span class="pg-history-index">1</span><div><strong>Nafisah Nur Zakiyah (P93671)</strong><small>12 Maret 2026</small></div><GButton label="Lihat Detail" type="tertiary" size="md" @click="openHistory('Nafisah Nur Zakiyah (P93671)', '12 Maret 2026', false, isHistory && caseId === 'PG-000003')" /></article>
@@ -159,7 +151,7 @@ function openHistory(officer: string, date: string, saved = false, inspection = 
     </div>
 
     <template v-if="!isApproval && !isHistory" #actions><GButton label="Proses Survey" type="primary" size="md" @click="goToSurvey" /></template>
-    <HistoryDetailDialog v-model="historyDialogOpen" :officer="selectedHistory.officer" :date="selectedHistory.date" :high-exposure="isHighExposure(customer.totalExposure)" :survey="selectedHistory.saved ? savedSurvey : null" :inspection="selectedHistory.inspection" :collateral="customerLoans.map((loan, index) => ({ number: loan.number, name: loanExtras[index]?.[1] || '-' }))" />
+    <HistoryDetailDialog v-model="historyDialogOpen" :officer="selectedHistory.officer" :date="selectedHistory.date" :high-exposure="isHighExposure(customer.totalExposure)" :survey="selectedHistory.saved ? savedSurvey : null" :inspection="selectedHistory.inspection" :collateral="selectedHistory.savedInspection ? savedInspection?.items : customerLoans.map((loan, index) => ({ number: loan.number, name: collateralNames[index] || '-' }))" :inspection-result="selectedHistory.savedInspection ? savedInspection : null" />
   </SprintModuleShell>
 </template>
 

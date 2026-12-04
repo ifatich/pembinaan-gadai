@@ -234,7 +234,7 @@ function openBulkSurvey() {
         </table>
         <table v-else class="pg-table pg-list-table" :class="{ 'pg-list-table--delegation': isDelegation, 'pg-list-table--selectable': canBulk, 'pg-list-table--without-actions': !showRowActions }">
           <colgroup>
-            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col v-if="!isDelegation" style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col v-if="!isDelegation" style="width:240px"><col v-if="isDelegation" style="width:200px"><col style="width:200px"><col style="width:210px"><col v-if="showRowActions" :style="{ width: isDelegation ? '144px' : '220px' }">
+            <col v-if="canBulk" style="width:80px"><col style="width:67px"><col style="width:160px"><col style="width:200px"><col style="width:217px"><col style="width:255px"><col style="width:216px"><col v-if="!isDelegation" style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:200px"><col style="width:217px"><col v-if="!isDelegation" style="width:240px"><col v-if="isDelegation" style="width:200px"><col style="width:200px"><col style="width:210px"><col v-if="showRowActions" style="width:220px">
           </colgroup>
           <thead>
             <tr>
@@ -259,7 +259,7 @@ function openBulkSurvey() {
               <td>{{ row.phone }}</td><td v-if="!isDelegation">{{ row.loanCount }}</td><td>{{ row.outlet === 'atrium' ? 'UPC Atrium Senen' : '12300 - CP Pasar Senen' }}</td><td>{{ formatRupiah(row.totalExposure, true) }}</td><td>{{ formatRupiah(totalAppraisalFor(row), true) }}</td><td>{{ formatRupiah(potentialFor(row), true) }}</td><td v-if="!isDelegation">{{ creditTypeFor(row) }}</td><td v-if="isDelegation">{{ delegationFor(row.id)?.sender || '-' }}</td><td><CoachingStatus :status="row.coachingStatus" /></td><td>{{ isDelegation ? delegationDate(delegationFor(row.id)?.date || '') : row.lastCoachingDate }}</td>
               <td v-if="showRowActions" class="pg-table__actions">
                 <div class="pg-table__action-buttons">
-                  <GButton v-if="!isDelegation" label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
+                  <GButton label="Lihat Detail" type="neutral" size="sm" @click="openDetail(row)" />
                   <GButton label="Proses Survey" type="secondary" size="sm" :disabled="selectionMode === 'bulk'" @click="openSurvey(row)" />
                 </div>
               </td>
@@ -349,10 +349,10 @@ function openBulkSurvey() {
 .pg-approval-table { width:2526px; }
 .pg-history-table { width:1507px; }
 .pg-list-table { width:3002px; }
-.pg-list-table--delegation { width:2686px; }
+.pg-list-table--delegation { width:2762px; }
 .pg-list-table--delegation.pg-list-table--without-actions { width:2542px; }
 .pg-list-table--selectable { width:3082px; }
-.pg-list-table--delegation.pg-list-table--selectable { width:2766px; }
+.pg-list-table--delegation.pg-list-table--selectable { width:2842px; }
 .pg-table th { min-width:160px; height:76px; padding:12px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-white, #fff); font-size:14px; font-weight:800; line-height:18px; text-align:left; }
 .pg-table td { height:68px; padding:8px 16px; border-right:1px solid var(--g-kit-black-20, #eeeeef); border-bottom:1px solid var(--g-kit-black-20, #eeeeef); background:var(--g-kit-white, #fff); font-weight:600; line-height:20px; }
 .pg-table tr:nth-child(even) td { background:var(--g-kit-black-10, #f8f8f8); }
@@ -383,7 +383,6 @@ function openBulkSurvey() {
 .pg-table__actions :deep(.btn) { width:fit-content; min-height:26px; padding:2px 8px; border-radius:4px; font-size:12px; line-height:18px; }
 .pg-table__actions :deep(.btn:first-child) { border-color:#ced0d2; color:var(--g-kit-black-60, #58585b); }
 .pg-table__action-buttons :deep(.btn-secondary:last-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
-.pg-list-table--delegation th.pg-table__actions,.pg-list-table--delegation td.pg-table__actions { min-width:144px; width:144px; }
 .pg-approval-table th.pg-table__actions,.pg-approval-table td.pg-table__actions,
 .pg-history-table th.pg-table__actions,.pg-history-table td.pg-table__actions { min-width:120px; width:120px; }
 .pg-table__empty { height:100px !important; text-align:center; }
