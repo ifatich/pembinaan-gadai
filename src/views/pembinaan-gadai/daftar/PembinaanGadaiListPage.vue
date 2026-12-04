@@ -215,8 +215,8 @@ function openBulkSurvey() {
       <div class="pg-table-toolbar">
         <RowsPerPage v-model="rowsPerPage" label="Jumlah baris per halaman" />
         <div class="pg-filter-actions">
-          <GButton label="Reset Filter" :type="isPusat && !isApproval && !isHistory ? 'secondary' : 'neutral'" :size="isApproval || isHistory ? 'md' : 'sm'" @click="resetFilters" />
-          <GButton label="Cari" :type="isPusat && !isApproval && !isHistory ? 'primary' : 'secondary'" :size="isApproval || isHistory ? 'md' : 'sm'" @click="applyFilters" />
+          <GButton label="Reset Filter" type="neutral" size="md" class="pg-filter-actions__button" @click="resetFilters" />
+          <GButton label="Cari" type="secondary" size="md" class="pg-filter-actions__button" @click="applyFilters" />
         </div>
       </div>
 
@@ -341,8 +341,7 @@ function openBulkSurvey() {
 .pg-filter-field--cif :deep(input::placeholder) { color:var(--g-kit-black-50, #939597); }
 .pg-table-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 16px; }
 .pg-filter-actions { display:flex; gap:24px; }
-.pg-filter-actions :deep(.btn) { width:164px; min-height:40px; }
-.pg-filter-actions :deep(.btn-secondary) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
+.pg-filter-actions__button { width:164px; }
 .pg-table-scroll { isolation:isolate; overflow:auto; border:1px solid var(--g-kit-black-20, #eeeeef); border-radius:6px; }
 .pg-table { table-layout:fixed; border-collapse:separate; border-spacing:0; color:var(--g-kit-black-80, #252528); font-size:14px; }
 /* Fixed table widths equal their colgroup totals, so the browser does not distribute
@@ -408,7 +407,7 @@ function openBulkSurvey() {
   .pg-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .pg-filter-field--cif { width:auto; }
   .pg-filter-actions { gap:8px; }
-  .pg-filter-actions :deep(.btn) { width:auto; }
+  .pg-filter-actions__button { width:auto; }
   .pg-table-footer { align-items:flex-start; flex-direction:column; }
 }
 @media(max-width:560px) {
@@ -416,7 +415,7 @@ function openBulkSurvey() {
   .pg-filter-grid { grid-template-columns:minmax(0,1fr); }
   .pg-table-toolbar { align-items:flex-start; flex-direction:column; }
   .pg-filter-actions { width:100%; }
-  .pg-filter-actions :deep(.btn) { flex:1; }
+  .pg-filter-actions__button { flex:1; }
   .pg-table-footer :deep(.pagination) { max-width:100%; overflow:auto; }
   :deep(.sprint-module-shell__actions-inner .btn) { min-width:0; flex:1; }
 }
