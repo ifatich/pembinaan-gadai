@@ -5,24 +5,13 @@ import pegadaianBuilding from '@/assets/images/sprint/pegadaian-building.webp'
 import pegadaianBuildingShadow from '@/assets/images/sprint/pegadaian-building-shadow.svg'
 import LoginForm from '@/components/modules/auth/login/LoginForm.vue'
 import { isAdminAuthenticated } from '@/services/authService'
-import { selectedRoleEmail } from './roleSelection'
+import { roleSelectionOptions, selectedRoleEmail } from './roleSelection'
 
 const router = useRouter()
 const route = useRoute()
 const loginForm = ref<{ selectDemoUser: (email: string) => void } | null>(null)
 
-const demoUsers = [
-  { role: 'Wilayah', email: 'wilayah@pegadaian.co.id' },
-  { role: 'Area', email: 'area@pegadaian.co.id' },
-  { role: 'Outlet', email: 'outlet@pegadaian.co.id' },
-  { role: 'Pengelola Agunan', email: 'agunan@pegadaian.co.id' },
-  { role: 'SPI', email: 'spi@pegadaian.co.id' },
-  { role: 'RKA', email: 'rka@pegadaian.co.id' },
-  { role: 'Kasir', email: 'kasir@pegadaian.co.id' },
-  { role: 'Penaksir', email: 'penaksir@pegadaian.co.id' },
-  { role: 'Pinca', email: 'pinca@pegadaian.co.id' },
-  { role: 'CRO', email: 'cro@pegadaian.co.id' },
-]
+const demoUsers = roleSelectionOptions
 
 function selectDemoUser(email: string) {
   loginForm.value?.selectDemoUser(email)
