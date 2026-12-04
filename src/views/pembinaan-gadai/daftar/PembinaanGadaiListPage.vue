@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { GButton, GDropdown, GInputText, GModalBottomSheet, GTablePagination } from '@/components'
-import SubmissionSuccessIllustration from '@/components/shared/illustration/SubmissionSuccessIllustration.vue'
+import ApprovalDecisionDialogs from '../persetujuan/ApprovalDecisionDialogs.vue'
 import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShell.vue'
 import DelegationDialog from '../delegasi/DelegationDialog.vue'
 import RowsPerPage from '../shared/components/RowsPerPage.vue'
@@ -11,7 +11,7 @@ import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalApprais
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
 import { surveySelectionMode } from '../survey/surveySelection'
 import { delegationDate, delegationForDisplay } from '../delegasi/delegationStorage'
-import { readApprovalDecisions, saveApprovalDecisions } from '../persetujuan/approvalStorage'
+import { readApprovalDecisions } from '../persetujuan/approvalStorage'
 import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
 import '../shared/styles/table-scroll.css'
 
@@ -24,21 +24,14 @@ const pageTitle = computed(() => isHistory.value ? 'Riwayat Pembinaan Gadai' : i
 const approvalDecisions = ref(readApprovalDecisions(localStorage))
 const approvalAction = ref<'setuju' | 'tolak'>('setuju')
 const approvalConfirm = ref(false)
-const approvalSuccess = ref(false)
-const approvalError = ref('')
 const approvalNotes = ['Nasabah ingin melakukan perpanjangan gadai', 'Nasabah ingin mengajukan top up', 'Nasabah ingin mengajukan cicilan', 'Nasabah ingin melunasi pinjaman (tebus gadai)', 'Nasabah ingin tebus sebagian', 'Nasabah tidak bisa dihubungi / tidak ada di tempat']
 function approvalNote(row: PembinaanCase) {
   try { const survey = JSON.parse(localStorage.getItem(`pembinaan-survey:${row.id}`) || 'null'); return survey?.outcome || approvalNotes[(Number(row.id.slice(-6)) - 1) % approvalNotes.length] } catch { return approvalNotes[(Number(row.id.slice(-6)) - 1) % approvalNotes.length] }
 }
-function saveApproval() {
-  try {
-    approvalDecisions.value = saveApprovalDecisions(localStorage, selectedIds.value, approvalAction.value)
-    selectedIds.value = []
-    activePage.value = 1
-    approvalConfirm.value = false
-    approvalError.value = ''
-    approvalSuccess.value = true
-  } catch { approvalError.value = 'Data belum dapat disimpan. Silakan coba lagi.' }
+function onApprovalSaved() {
+  approvalDecisions.value = readApprovalDecisions(localStorage)
+  selectedIds.value = []
+  activePage.value = 1
 }
 const { roleLevel, profileRole, userRole, withRole, isPusat, canBulk: roleCanBulk, canSendDelegation, canSurveyDelegation } = usePembinaanRole()
 const canBulk = computed(() => roleCanBulk.value && (!isDelegation.value || canSurveyDelegation.value))
@@ -287,14 +280,7 @@ function openBulkSurvey() {
       <GButton v-if="!isDelegation && canSendDelegation" label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
       <GButton label="Proses Survey" type="primary" size="md" :disabled="selectedIds.length === 0" @click="startSelectedSurvey" />
     </template>
-    <GModalBottomSheet v-model="approvalConfirm" title="Konfirmasi" size="sm" class="pg-bulk-confirmation">
-      <template #body><p>Apakah Anda yakin akan melakukan {{ approvalAction === 'setuju' ? 'persetujuan' : 'penolakan' }} pada daftar pembinaan terpilih?</p><p v-if="approvalError" role="alert">{{ approvalError }}</p></template>
-      <template #footer><div class="pg-confirm-actions"><GButton label="Batalkan" type="neutral" size="md" @click="approvalConfirm = false" /><GButton label="Ya, Lanjutkan" type="primary" size="md" @click="saveApproval" /></div></template>
-    </GModalBottomSheet>
-    <GModalBottomSheet v-model="approvalSuccess" size="sm" hide-divider class="pg-approval-success">
-      <template #body><div class="pg-approval-success-art"><SubmissionSuccessIllustration /></div><h2 class="pg-approval-success-title">{{ approvalAction === 'setuju' ? 'Berhasil Disetujui' : 'Berhasil Ditolak' }}</h2><p class="pg-approval-success-copy">{{ approvalAction === 'setuju' ? 'Data pembinaan terpilih berhasil disetujui.' : 'Data pembinaan terpilih berhasil ditolak dan harus dilakukan pembinaan kembali.' }}</p></template>
-      <template #footer><GButton label="Mengerti" type="primary" size="md" class="w-100" @click="approvalSuccess = false" /></template>
-    </GModalBottomSheet>
+    <ApprovalDecisionDialogs v-model="approvalConfirm" :case-ids="selectedIds" :action="approvalAction" @saved="onApprovalSaved" />
     <DelegationDialog v-model="showDelegation" :case-ids="selectedIds" @saved="selectedIds = []" />
     <GModalBottomSheet v-model="showBulkSurveyConfirmation" title="Konfirmasi Proses Survey" size="sm" class="pg-bulk-confirmation">
       <template #body>
@@ -315,10 +301,6 @@ function openBulkSurvey() {
 
 <style scoped lang="scss">
 .pg-history-table .pg-table__actions :deep(.btn:first-child) { border-color:var(--g-kit-lime-50, #00ab4e); color:var(--g-kit-lime-50, #00ab4e); }
-.pg-approval-success-art { display:flex; justify-content:center; margin:0 0 24px; }
-.pg-approval-success-title { margin:0; color:var(--g-kit-black-80, #252528); font-size:20px; font-weight:var(--g-kit-font-weight-bold, 800); line-height:30px; }
-.pg-approval-success-copy { margin:8px 0 0; color:var(--g-kit-black-60, #58585b); font-size:16px; font-weight:var(--g-kit-font-weight-normal, 600); line-height:24px; }
-:global(.modal.custom-modal.pg-approval-success .custom-modal-body) { padding-bottom:8px; }
 .pg-list-card {
   margin: 16px 0 32px;
   padding: 24px;

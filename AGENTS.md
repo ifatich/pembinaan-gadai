@@ -119,3 +119,7 @@ Kustomisasi `:deep` atau `:global` yang diperlukan untuk komponen pihak ketiga b
 - `survey/PembinaanGadaiSurveyEntry.vue` memilih survey berdasarkan `usePembinaanRole`: Pengelola Agunan menggunakan `CollateralInspectionSurveyPage.vue`; role lain tetap menggunakan survey pembinaan biasa. `SurveyCustomerProfile.vue` dan `survey-layout.scss` dipakai bersama.
 - Survey Pengelola Agunan mengikuti Figma: profil nasabah, pemeriksaan lokasi tiap barang jaminan melalui `GModalBottomSheet`, kesesuaian isi, lalu catatan. Hasil disimpan per nasabah sebagai `pembinaan-pemeriksaan:<id>` dan dapat dibuka di detail riwayat, tanpa menimpa data survey pembinaan biasa.
 - Figma yang dirujuk menunjukkan survey individual; untuk bulk, prototype melewati profil individual, menampilkan seluruh barang jaminan dari nasabah terpilih, dan menyimpan barang masing-masing nasabah secara terpisah dengan kesesuaian dan catatan bersama. Ini adalah asumsi prototype, bukan aturan backend.
+
+### Keputusan persetujuan
+
+- `persetujuan/ApprovalDecisionDialogs.vue` digunakan bersama oleh daftar dan detail persetujuan untuk konfirmasi, penyimpanan keputusan prototype, dan pesan berhasil. Halaman detail menggunakan action bar `SprintModuleShell` untuk Tolak dan Setujui; setelah keputusan disimpan dan pesan ditutup, pengguna kembali ke daftar persetujuan.

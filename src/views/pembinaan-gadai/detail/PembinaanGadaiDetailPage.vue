@@ -7,6 +7,8 @@ import ModuleSectionCard from '@/components/shared/card/ModuleSectionCard.vue'
 import { creditTypeFor, formatRupiah, loansFor, pembinaanCases, potentialFor } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
 import HistoryDetailDialog from './HistoryDetailDialog.vue'
+import ApprovalDecisionDialogs from '../persetujuan/ApprovalDecisionDialogs.vue'
+import { readApprovalDecisions, type ApprovalDecision } from '../persetujuan/approvalStorage'
 import RowsPerPage from '../shared/components/RowsPerPage.vue'
 import CoachingStatus from '../shared/components/CoachingStatus.vue'
 import { isHighExposure } from '../survey/highExposureSurvey'
@@ -29,6 +31,17 @@ const isCustomerOpen = ref(true)
 const isPortfolioOpen = ref(true)
 const isHistoryOpen = ref(true)
 const historyDialogOpen = ref(false)
+const approvalConfirm = ref(false)
+const approvalAction = ref<ApprovalDecision>('setuju')
+const approvalDecisions = ref(readApprovalDecisions(localStorage))
+const canDecide = computed(() => pembinaanCases.some(row => row.id === caseId.value) && !approvalDecisions.value[caseId.value])
+function openApproval(action: ApprovalDecision) {
+  if (!canDecide.value) return
+  approvalAction.value = action
+  approvalConfirm.value = true
+}
+function approvalSaved() { approvalDecisions.value = readApprovalDecisions(localStorage) }
+function approvalFinished() { void router.push(withRole('/persetujuan-pembinaan-gadai')) }
 const selectedHistory = ref({ officer: '', date: '', saved: false, inspection: false, savedInspection: false })
 const savedInspection = computed<InspectionRecord | null>(() => {
   try { return JSON.parse(localStorage.getItem(`pembinaan-pemeriksaan:${caseId.value}`) || 'null') } catch { return null }
@@ -150,7 +163,12 @@ function openHistory(officer: string, date: string, saved = false, inspection = 
       </ModuleSectionCard>
     </div>
 
-    <template v-if="!isApproval && !isHistory" #actions><GButton label="Proses Survey" type="primary" size="md" @click="goToSurvey" /></template>
+    <template v-if="isApproval" #actions>
+      <GButton label="Tolak" type="secondary" size="md" :disabled="!canDecide" @click="openApproval('tolak')" />
+      <GButton label="Setujui" type="primary" size="md" :disabled="!canDecide" @click="openApproval('setuju')" />
+    </template>
+    <template v-else-if="!isHistory" #actions><GButton label="Proses Survey" type="primary" size="md" @click="goToSurvey" /></template>
+    <ApprovalDecisionDialogs v-if="isApproval" v-model="approvalConfirm" :case-ids="[caseId]" :action="approvalAction" @saved="approvalSaved" @finished="approvalFinished" />
     <HistoryDetailDialog v-model="historyDialogOpen" :officer="selectedHistory.officer" :date="selectedHistory.date" :high-exposure="isHighExposure(customer.totalExposure)" :survey="selectedHistory.saved ? savedSurvey : null" :inspection="selectedHistory.inspection" :collateral="selectedHistory.savedInspection ? savedInspection?.items : customerLoans.map((loan, index) => ({ number: loan.number, name: collateralNames[index] || '-' }))" :inspection-result="selectedHistory.savedInspection ? savedInspection : null" />
   </SprintModuleShell>
 </template>
