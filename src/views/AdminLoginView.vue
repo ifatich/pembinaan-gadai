@@ -77,20 +77,16 @@ onMounted(() => {
       <span class="panel-divider" aria-hidden="true" />
 
       <div class="demo-users" role="group" aria-label="Pilih akun demo">
+        <strong class="demo-users__title">Demo User</strong>
         <button
-          v-for="(user, index) in demoUsers"
+          v-for="user in demoUsers"
           :key="user.email"
           class="demo-user"
-          :class="{ 'demo-user--first': index === 0 }"
           type="button"
           :aria-label="`Gunakan akun demo ${user.role}: ${user.email}`"
           @click="selectDemoUser(user.email)"
         >
-          <template v-if="index === 0">
-            <strong>Demo User</strong>
-            <span>{{ user.email }}</span>
-          </template>
-          <span v-else>{{ user.email }}</span>
+          <span>{{ user.email }}</span>
         </button>
       </div>
     </aside>
@@ -319,12 +315,13 @@ footer {
   text-align: left;
 }
 
-.demo-user:first-child {
+.demo-user:first-of-type {
   border-left: 0;
   padding-left: 0;
 }
 
-.demo-user strong {
+.demo-users__title {
+  grid-column: 1 / -1;
   font-size: 14px;
   font-weight: var(--g-kit-font-weight-bold, 800);
   line-height: 20px;
@@ -389,12 +386,12 @@ footer {
   .demo-price-panel { padding: 12px; }
   .demo-users { grid-template-columns: minmax(0, 1fr); }
   .demo-user,
-  .demo-user:first-child {
+  .demo-user:first-of-type {
     min-height: 0;
     padding: 8px 0;
     border-left: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.9);
   }
-  .demo-user:first-child { border-top: 0; }
+  .demo-user:first-of-type { border-top: 0; }
 }
 </style>
