@@ -10,7 +10,7 @@ import CoachingStatus from '../shared/components/CoachingStatus.vue'
 import { creditTypeFor, formatRupiah, pembinaanCases, potentialFor, totalAppraisalFor, type PembinaanCase } from '../shared/data/prototypeData'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
 import { surveySelectionMode } from '../survey/surveySelection'
-import { delegationDate, readDelegation } from '../delegasi/delegationStorage'
+import { delegationDate, delegationForDisplay } from '../delegasi/delegationStorage'
 import { readApprovalDecisions, saveApprovalDecisions } from '../persetujuan/approvalStorage'
 import refreshIcon from '@/assets/figma/pembinaan-gadai-refresh.svg'
 import '../shared/styles/table-scroll.css'
@@ -62,7 +62,7 @@ const appliedFilters = ref({ cif: '', recommendation: 'all', credit: 'all', stat
 const sortAscending = ref(true)
 const historySortApplied = ref(false)
 const lastUpdated = ref('10/08/2026, 10.00 AM')
-const delegationFor = (id: string) => readDelegation(localStorage, id)
+const delegationFor = (id: string) => delegationForDisplay(localStorage, id)
 
 const allOption = [{ label: 'Semua', value: 'all' }]
 const locations = [{ label: 'Jakarta 1', value: 'jakarta-1' }]
