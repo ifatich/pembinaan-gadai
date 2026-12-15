@@ -12,7 +12,7 @@ export function roleConfiguration(value: string) {
   const canSendDelegation = !isPusat && !isPengelolaAgunan
   const canSurveyDelegation = !isBranchLeader
   const names: Record<string, string> = { wilayah: 'Pemimpin Wilayah', area: 'Pemimpin Area', pinca: 'Pemimpin Cabang', cabang: 'Pemimpin Cabang', outlet: 'Pengelola Outlet', 'pengelola agunan': 'Pengelola Agunan', agunan: 'Pengelola Agunan', operasional: 'Pengelola Agunan', spi: 'SPI', rka: 'RKA', pusat: 'Pusat' }
-  return { isPusat, isPengelolaAgunan, roleLevel, homeMenu, canBulk: !isPusat, canSendDelegation, canSurveyDelegation, profileRole: names[role] || value }
+  return { isPusat, isPengelolaAgunan, isBranchLeader, roleLevel, homeMenu, canBulk: !isPusat, canSendDelegation, canSurveyDelegation, profileRole: names[role] || value }
 }
 
 export function usePembinaanRole() {
@@ -21,6 +21,7 @@ export function usePembinaanRole() {
   const config = computed(() => roleConfiguration(userRole.value))
   const isPusat = computed(() => config.value.isPusat)
   const isPengelolaAgunan = computed(() => config.value.isPengelolaAgunan)
+  const isBranchLeader = computed(() => config.value.isBranchLeader)
   const canBulk = computed(() => config.value.canBulk)
   const canSendDelegation = computed(() => config.value.canSendDelegation)
   const canSurveyDelegation = computed(() => config.value.canSurveyDelegation)
@@ -28,5 +29,5 @@ export function usePembinaanRole() {
   const profileRole = computed(() => config.value.profileRole)
   const homeMenu = computed(() => config.value.homeMenu)
   const withRole = (path: string) => `${path}${typeof route.query.role === 'string' ? `?role=${encodeURIComponent(route.query.role)}` : ''}`
-  return { userRole, roleLevel, profileRole, withRole, isPusat, isPengelolaAgunan, canBulk, canSendDelegation, canSurveyDelegation, homeMenu }
+  return { userRole, roleLevel, profileRole, withRole, isPusat, isPengelolaAgunan, isBranchLeader, canBulk, canSendDelegation, canSurveyDelegation, homeMenu }
 }

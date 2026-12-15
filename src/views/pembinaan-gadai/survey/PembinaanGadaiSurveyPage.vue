@@ -6,6 +6,7 @@ import { pembinaanCases } from '../shared/data/prototypeData'
 import CustomCheckbox from 'kitvue-public/src/components/Checkbox/CustomCheckbox.vue'
 import SprintModuleShell from '@/components/shared/admin-layout/SprintModuleShell.vue'
 import SurveyCustomerProfile from './SurveyCustomerProfile.vue'
+import BulkSelectedCustomers from './BulkSelectedCustomers.vue'
 import MobileStepperBanner from '@/components/shared/stepper/MobileStepperBanner.vue'
 import SubmissionSuccessIllustration from '@/components/shared/illustration/SubmissionSuccessIllustration.vue'
 import { usePembinaanRole } from '../shared/composables/usePembinaanRole'
@@ -31,7 +32,7 @@ const caseIds = computed(() => {
   return selectedSurveyCaseIds(ids, pembinaanCases)
 })
 const selectedCases = computed(() => pembinaanCases.filter(item => caseIds.value.includes(item.id)))
-// Bulk mengikuti tiga tahap Figma; tahap tambahan eksposur tinggi hanya untuk survey individual.
+// Tahap tambahan eksposur tinggi hanya untuk survey individual.
 const highExposure = computed(() => surveyUsesHighExposure(isBulk.value, selectedCases.value))
 const conditionStage = computed(() => highExposure.value ? 4 : 3)
 const notesStage = computed(() => highExposure.value ? 5 : 4)
@@ -42,7 +43,7 @@ const activities = [
 ]
 const selectedActivities = ref<string[]>([])
 const hasValidationError = ref(false)
-const stage = ref(isBulk.value ? 2 : 1)
+const stage = ref(1)
 const customer = computed(() => pembinaanCases.find(item => item.id === route.params.caseId) ?? pembinaanCases[0]!)
 const appraisal = ref('')
 const condition = ref('')
@@ -59,7 +60,7 @@ watch(saveComplete, (open, wasOpen) => {
   if (wasOpen && !open) void router.push(withRole(listPath.value))
 })
 const stageLabels = computed(() => [
-  ...(isBulk.value ? [] : ['Profil Nasabah']),
+  'Profil Nasabah',
   'Aktivitas Pembinaan',
   ...(highExposure.value ? ['Kondisi Usaha / Ekonomi'] : []),
   'Kondisi Agunan',
@@ -94,7 +95,7 @@ function goToCompletedStage(step: number) {
 
 function canGoToStage(step: number) {
   if (step === stage.value || !isStageComplete(step)) return false
-  for (let prior = isBulk.value ? 2 : 1; prior < step; prior++) {
+  for (let prior = 1; prior < step; prior++) {
     if (!isStageComplete(prior)) return false
   }
   return true
@@ -150,7 +151,7 @@ async function saveSurvey() {
 }
 
 function previous() {
-  if (stage.value > (isBulk.value ? 2 : 1)) {
+  if (stage.value > 1) {
     stage.value -= 1
     return
   }
@@ -195,7 +196,7 @@ function next() {
     search-placeholder="Cari (contoh: Pengajuan Mikro)"
   >
     <template #mobile-stepper>
-      <MobileStepperBanner :active-step="isBulk ? stage - 1 : stage" :steps="stageLabels" />
+      <MobileStepperBanner :active-step="stage" :steps="stageLabels" />
     </template>
     <GAlert v-if="isBulk" class="pg-bulk-notice variant" color="light-blue" variant="info" label="Pastikan seluruh data yang dipilih memiliki aktivitas pembinaan, kondisi agunan, dan catatan pembinaan yang sama. Setelah diproses, data tidak dapat diubah secara terpisah untuk setiap Nasabah." />
     <GAlert v-if="isBulk && !caseIds.length" class="variant" color="red" variant="danger" label="Tidak ada nasabah yang dipilih. Kembali ke daftar untuk memilih nasabah." />
@@ -203,9 +204,9 @@ function next() {
       <aside class="pg-survey-stepper" aria-label="Tahapan survey">
         <h2>Aktivitas Saya</h2>
         <ol>
-          <li v-for="(label, index) in stageLabels" :key="label" :class="{ 'is-active': index + (isBulk ? 2 : 1) === stage, 'is-complete': isStageComplete(index + (isBulk ? 2 : 1)) && index + (isBulk ? 2 : 1) !== stage }">
-            <button type="button" class="pg-step-button" :disabled="!canGoToStage(index + (isBulk ? 2 : 1))" :aria-current="index + (isBulk ? 2 : 1) === stage ? 'step' : undefined" @click="goToCompletedStage(index + (isBulk ? 2 : 1))">
-              <span class="pg-step-icon" :class="{ 'pg-step-icon--checked': isStageComplete(index + (isBulk ? 2 : 1)) }" aria-hidden="true"></span>
+          <li v-for="(label, index) in stageLabels" :key="label" :class="{ 'is-active': index + 1 === stage, 'is-complete': isStageComplete(index + 1) && index + 1 !== stage }">
+            <button type="button" class="pg-step-button" :disabled="!canGoToStage(index + 1)" :aria-current="index + 1 === stage ? 'step' : undefined" @click="goToCompletedStage(index + 1)">
+              <span class="pg-step-icon" :class="{ 'pg-step-icon--checked': isStageComplete(index + 1) }" aria-hidden="true"></span>
               <span>{{ label }}</span>
             </button>
           </li>
@@ -213,7 +214,8 @@ function next() {
       </aside>
 
       <section class="pg-survey-card">
-        <SurveyCustomerProfile v-if="stage === 1" :customer="customer" />
+        <BulkSelectedCustomers v-if="stage === 1 && isBulk" :customers="selectedCases" />
+        <SurveyCustomerProfile v-else-if="stage === 1" :customer="customer" />
         <div v-else-if="stage === 2" class="pg-survey-section pg-survey-section--activity">
           <h2>Aktivitas Pembinaan</h2>
           <p class="pg-survey-intro">Pilih aktivitas pembinaan kredit yang dilakukan kepada nasabah:</p>
@@ -275,7 +277,7 @@ function next() {
     </div>
 
     <template #actions>
-      <GButton v-if="stage > (isBulk ? 2 : 1)" label="Sebelumnya" type="neutral" size="md" @click="previous" />
+      <GButton v-if="stage > 1" label="Sebelumnya" type="neutral" size="md" @click="previous" />
       <GButton :label="stage === notesStage ? 'Simpan' : 'Selanjutnya'" type="primary" size="md" :disabled="isBulk && !caseIds.length" @click="next" />
     </template>
     <GModalBottomSheet v-model="confirmSave" title="Simpan Survey" size="sm" class="pg-save-confirmation">

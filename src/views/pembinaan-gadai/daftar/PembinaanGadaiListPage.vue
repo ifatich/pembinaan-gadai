@@ -35,7 +35,7 @@ function onApprovalSaved() {
   selectedIds.value = []
   activePage.value = 1
 }
-const { roleLevel, profileRole, userRole, withRole, isPusat, canBulk: roleCanBulk, canSendDelegation, canSurveyDelegation } = usePembinaanRole()
+const { roleLevel, profileRole, userRole, withRole, isPusat, isBranchLeader, canBulk: roleCanBulk, canSendDelegation, canSurveyDelegation } = usePembinaanRole()
 const canBulk = computed(() => roleCanBulk.value && (!isDelegation.value || canSurveyDelegation.value))
 const showRowActions = computed(() => !isDelegation.value || canSurveyDelegation.value)
 const rowsPerPage = ref(10)
@@ -290,7 +290,7 @@ function openBulkSurvey() {
       <GButton v-if="!isDelegation && canSendDelegation" label="Delegasi" type="neutral" size="md" :disabled="selectedIds.length === 0" @click="showDelegation = true" />
       <GButton label="Proses Survey" type="primary" size="md" :disabled="selectedIds.length === 0" @click="startSelectedSurvey" />
     </template>
-    <ApprovalDecisionDialogs v-model="approvalConfirm" :case-ids="selectedIds" :action="approvalAction" @saved="onApprovalSaved" />
+    <ApprovalDecisionDialogs v-model="approvalConfirm" :case-ids="selectedIds" :action="approvalAction" :show-bulk-notice="isBranchLeader && selectedIds.length > 1" @saved="onApprovalSaved" />
     <DelegationDialog v-model="showDelegation" :case-ids="selectedIds" @saved="selectedIds = []" />
     <GModalBottomSheet v-model="showBulkSurveyConfirmation" title="Konfirmasi Proses Survey" size="sm" class="pg-bulk-confirmation">
       <template #body>
@@ -357,7 +357,7 @@ function openBulkSurvey() {
 .pg-table th.pg-table__select,.pg-table td.pg-table__select { min-width:80px; width:80px; text-align:center; }
 .pg-table th.pg-table__select,.pg-table td.pg-table__select { position:sticky; left:0; z-index:1; }
 .pg-table th.pg-table__select { z-index:2; }
-.pg-table__select input { appearance:none; display:inline-grid; width:20px; height:20px; margin:0; place-items:center; vertical-align:middle; border:2px solid var(--g-kit-black-50, #939597); border-radius:4px; background:transparent; cursor:pointer; }
+.pg-table__select input { appearance:none; display:inline-grid; width:20px; height:20px; margin:0; place-items:center; vertical-align:middle; border:2px solid var(--g-kit-lime-50, #00ab4e); border-radius:4px; background:transparent; cursor:pointer; }
 .pg-list-table--delegation .pg-table__select input { width:24px; height:24px; }
 /* Kitvue input states otherwise override the selected table checkbox background. */
 .pg-list-table--delegation td.pg-table__select input:checked { background:var(--g-kit-lime-50, #00ab4e); }
@@ -374,7 +374,7 @@ function openBulkSurvey() {
 .pg-list-table--delegation th { line-height:20px; }
 .pg-list-table--delegation .pg-sort { cursor:pointer; }
 .pg-list-table--delegation .pg-sort img { flex:none; }
-.pg-table__select input:checked { background:var(--g-kit-white, #fff); }
+.pg-table th.pg-table__select input:checked { background:var(--g-kit-white, #fff); }
 .pg-table th.pg-table__select input:checked::after { border-color:var(--g-kit-lime-50, #00ab4e); }
 .pg-table__number { min-width:67px !important; width:67px; text-align:center !important; }
 .pg-table__cif { width:160px; }
